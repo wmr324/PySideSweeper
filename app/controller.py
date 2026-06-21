@@ -1,0 +1,75 @@
+# app/controller.py
+from PySide6.QtCore import Qt
+from app.core_logic import MinesweeperEngine
+from app.gui import MainWindow
+
+class MinesweeperController:
+    def __init__(self, logic: MinesweeperEngine, gui: MainWindow):
+        self.logic = logic
+        self.gui = gui
+        
+        self.connect_signals()
+
+    def connect_signals(self):
+        for (r, c), btn in self.gui.buttons.items():
+            btn.clicked.connect(lambda checked=False, r_val=r, c_val=c: self.handle_left_click(r_val, c_val))
+
+            btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            btn.customContextMenuRequested.connect(lambda pos, r_val=r, c_val=c: self.handle_right_click(r_val, c_val))
+
+    def handle_left_click(self, r: int, c: int):
+        if self.logic.game_over or self.logic.won:
+            return
+
+        alive = self.logic.reveal_cell(r, c)
+
+        self.update_gui_board()
+
+        if not alive:
+            self.gui.setWindowTitle("Saper - PRZEGRANA! (Bomba!)")
+            self.reveal_all_mines()
+        elif self.logic.won:
+            self.gui.setWindowTitle("Saper - WYGRANA! Gratulacje!")
+
+    def handle_right_click(self, r: int, c: int):
+        if self.logic.game_over or self.logic.won:
+            return
+
+        self.logic.toggle_flag(r, c)
+
+        self.update_gui_board()
+
+    def update_gui_board(self):
+        for r in range(self.logic.rows):
+            for c in range(self.logic.cols):
+                cell_state = self.logic.state[r][c] # 'hidden', 'revealed', 'flagged'
+                btn = self.gui.buttons[(r, c)]
+
+                if cell_state == 'revealed':
+                    btn.setEnabled(False)
+                    val = self.logic.board[r][c]
+                    if val == -1:
+                        btn.setText("💣")
+                        btn.setStyleSheet("background-color: red;")
+                    elif val > 0:
+                        btn.setText(str(val))
+                        btn.setStyleSheet("background-color: lightgray; font-weight: bold;")
+                    else:
+                        btn.setText("")
+                        btn.setStyleSheet("background-color: lightgray;")
+                
+                elif cell_state == 'flagged':
+                    btn.setText("🚩")
+                    btn.setStyleSheet("color: red; font-weight: bold;")
+                
+                elif cell_state == 'hidden':
+                    btn.setEnabled(True)
+                    btn.setText("")
+                    btn.setStyleSheet("")
+
+    def reveal_all_mines(self):
+        """Pomocnicza funkcja pokazująca wszystkie bomby po przegranej"""
+        for r in range(self.logic.rows):
+            for c in range(self.logic.cols):
+                if self.logic.board[r][c] == -1:
+                    self.gui.buttons[(r, c)].setText("💣")
