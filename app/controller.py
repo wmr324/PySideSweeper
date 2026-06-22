@@ -48,7 +48,12 @@ class MinesweeperController:
                 cell_state = self.logic.state[r][c] # 'hidden', 'revealed', 'flagged'
                 btn = self.gui.buttons[(r, c)]
 
-                if cell_state == 'revealed':
+                if cell_state == 'disabled':
+                    btn.setEnabled(False)
+                    btn.setText("")
+                    btn.setStyleSheet("background-color: transparent; border: none;")
+
+                elif cell_state == 'revealed':
                     btn.setEnabled(False)
                     val = self.logic.board[r][c]
                     if val == -1:

@@ -16,7 +16,6 @@ class MainWindow(QMainWindow):
         self.grid_layout.setSpacing(2)
 
         self.buttons = {}
-        self.create_grid(10, 10)
 
     def create_grid(self, rows, cols):
         for r in range(rows):

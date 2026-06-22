@@ -2,17 +2,26 @@
 import random
 
 class MinesweeperEngine:
-    def __init__(self, rows: int = 10, cols: int = 10, mines_count: int = 10):
-        self.rows = rows
-        self.cols = cols
-        self.mines_count = mines_count
+    def __init__(self, difficulty="easy", shape="default"):
+        settings = {
+            "easy": {"rows": 10, "cols": 10, "mines_count": 12},
+            "medium": {"rows": 14, "cols": 14, "mines_count": 30},
+            "hard": {"rows": 18, "cols": 18, "mines_count": 60}
+        }
+        cfg = settings.get(difficulty, settings["easy"])
         
-        self.board = [[0 for _ in range(cols)] for _ in range(rows)]
-        self.state = [['hidden' for _ in range(cols)] for _ in range(rows)]
+        self.rows = cfg["rows"]
+        self.cols = cfg["cols"]
+        self.mines_count = cfg["mines_count"]
+        self.shape = shape
+        
+        self.board = [[0 for _ in range(self.cols)] for _ in range(self.rows)]
+        self.state = [['hidden' for _ in range(self.cols)] for _ in range(self.rows)]
         self.game_over = False
         self.won = False
 
-        self.generate_random_board()
+        self._apply_shape_mask()
+        self.generate_board()
 
     def generate_random_board(self):
         mines_placed = 0
@@ -22,6 +31,18 @@ class MinesweeperEngine:
             if self.board[r][c] != -1:
                 self.board[r][c] = -1
                 mines_placed += 1
+        self._calculate_numbers()
+
+    def generate_board(self):
+        """Losuje miny tylko na aktywnych polach (wewnątrz kształtu)"""
+        active_cells = [(r, c) for r in range(self.rows) for c in range(self.cols) if self.board[r][c] != -2]
+        
+        actual_mines = min(self.mines_count, len(active_cells) - 1)
+        
+        mine_positions = random.sample(active_cells, actual_mines)
+        for r, c in mine_positions:
+            self.board[r][c] = -1
+
         self._calculate_numbers()
 
     def load_custom_board(self, custom_matrix: list[list[int]]):
@@ -37,7 +58,7 @@ class MinesweeperEngine:
     def _calculate_numbers(self):
         for r in range(self.rows):
             for c in range(self.cols):
-                if self.board[r][c] == -1:
+                if self.board[r][c] == -1 or self.board[r][c] == -2:
                     continue
                 
                 count = 0
@@ -71,7 +92,7 @@ class MinesweeperEngine:
     def _flood_fill(self, r: int, c: int):
         if not (0 <= r < self.rows and 0 <= c < self.cols):
             return
-        if self.state[r][c] != 'hidden' or self.board[r][c] == -1:
+        if self.state[r][c] != 'hidden' or self.board[r][c] == -1 or self.board[r][c] == -2:
             return
 
         self.state[r][c] = 'revealed'
@@ -87,3 +108,21 @@ class MinesweeperEngine:
                 if self.board[r][c] != -1 and self.state[r][c] != 'revealed':
                     return
         self.won = True
+
+    def _apply_shape_mask(self):
+        center_r = self.rows / 2 - 0.5
+        center_c = self.cols / 2 - 0.5
+
+        for r in range(self.rows):
+            for c in range(self.cols):
+                if self.shape == "circle":
+                    if ((c - center_c)**2 / (center_c**2)) + ((r - center_r)**2 / (center_r**2)) > 1.0:
+                        self.board[r][c] = -2
+                        self.state[r][c] = 'disabled'
+
+                elif self.shape == "cross":
+                    mid_r = self.rows // 3
+                    mid_c = self.cols // 3
+                    if not (mid_r <= r < self.rows - mid_r or mid_c <= c < self.cols - mid_c):
+                        self.board[r][c] = -2
+                        self.state[r][c] = 'disabled'
