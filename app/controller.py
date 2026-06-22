@@ -1,5 +1,6 @@
 # app/controller.py
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QMessageBox
 from app.core_logic import MinesweeperEngine
 from app.gui import MainWindow
 
@@ -27,9 +28,11 @@ class MinesweeperController:
 
         if not alive:
             self.gui.setWindowTitle("Saper - PRZEGRANA! (Bomba!)")
+            self.show_popup("Koniec gry!", "Trafiłeś na minę. Przegrałeś!", QMessageBox.Icon.Critical)
             self.reveal_all_mines()
         elif self.logic.won:
             self.gui.setWindowTitle("Saper - WYGRANA! Gratulacje!")
+            self.show_popup("Zwycięstwo!", "Oczyściłeś całą planszę. Wygrałeś!", QMessageBox.Icon.Information)
 
     def handle_right_click(self, r: int, c: int):
         if self.logic.game_over or self.logic.won:
@@ -73,3 +76,11 @@ class MinesweeperController:
             for c in range(self.logic.cols):
                 if self.logic.board[r][c] == -1:
                     self.gui.buttons[(r, c)].setText("💣")
+
+    def show_popup(self, title: str, message: str, icon: QMessageBox.Icon):
+        msg_box = QMessageBox(self.gui)
+        msg_box.setIcon(icon)
+        msg_box.setWindowTitle(title)
+        msg_box.setText(message)
+        msg_box.setStandardButtons(QMessageBox.StandardButton.Ok)
+        msg_box.exec()
