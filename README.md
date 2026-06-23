@@ -1,15 +1,15 @@
 # 💣 Minesweeper — Python GUI Application
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)
-![GUI](https://img.shields.io/badge/GUI-Tkinter-green)
+![GUI](https://img.shields.io/badge/GUI-PySide6%20%28Qt6%29-41CD52?logo=qt&logoColor=white)
 ![Tests](https://img.shields.io/badge/Tests-pytest-orange?logo=pytest)
 ![Coverage](https://img.shields.io/badge/Coverage-≥90%25-brightgreen)
 ![Packaging](https://img.shields.io/badge/Packaging-PyInstaller-purple)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
-> A classic Minesweeper game implemented in Python with a graphical user interface, built following
-> modern software engineering principles — SOLID, DRY, and POLA — with strict separation of concerns
-> across all application layers.
+> A classic Minesweeper game implemented in Python with a graphical user interface built on
+> **PySide6 (Qt6)**, following modern software engineering principles — SOLID, DRY, and POLA —
+> with strict separation of concerns across all application layers.
 
 ---
 
@@ -37,9 +37,10 @@ a university software engineering assignment. The primary objective was to produ
 well-structured codebase that demonstrates professional development practices, including modular
 architecture, unit testing, robust error handling, and packaging preparation.
 
-The application is written entirely in **Python** and uses the built-in **Tkinter** library for its
-graphical user interface. The game logic layer is completely decoupled from the presentation layer,
-making each module independently testable and easy to extend.
+The application is written entirely in **Python** and uses **PySide6** — the official Python
+binding for the Qt6 framework — for its graphical user interface. The game logic layer is
+completely decoupled from the presentation layer, making each module independently testable and
+easy to extend.
 
 ---
 
@@ -51,7 +52,8 @@ making each module independently testable and easy to extend.
 - **Mine flagging** — right-click to place or remove a flag on a suspected mine
 - **Win / Lose detection** — the game correctly evaluates and announces both end conditions
 - **New game / restart** — start a fresh game at any time without restarting the application
-- **Difficulty levels** — Beginner (9×9), Intermediate (16×16), and Expert (30×16) configurations
+- **Difficulty levels** — Easy, Medium, and Hard configurations with distinct grid sizes
+- **Board shapes** — Rectangle, Circle, Cross, and Custom (user-drawn) grid shapes
 - **Input validation & error handling** — all interactions and internal state transitions are validated
 
 ---
@@ -64,40 +66,34 @@ layers: UI, game logic, utilities, and tests. No layer depends on layers above i
 ```
 minesweeper/
 │
-├── main.py                    # Application entry point
-├── README.md                  # Project documentation
-├── requirements.txt           # Project dependencies
+├── main.py                        # Application entry point
+├── README.md                      # Project documentation
+├── requirements.txt               # Project dependencies
 │
-├── game/                      # Business logic layer
+├── app/                           # Core application package
 │   ├── __init__.py
-│   ├── board.py               # Board initialisation and mine placement
-│   ├── cell.py                # Cell data model (revealed, flagged, value)
-│   ├── game_engine.py         # Core rules: reveal logic, win/lose conditions
-│   └── difficulty.py          # Difficulty level definitions and configuration
+│   ├── core_logic.py              # MinesweeperEngine: board state, mine placement,
+│   │                              #   reveal rules, win/lose detection
+│   ├── gui.py                     # MainWindow: Qt6 window, grid rendering,
+│   │                              #   dialogs, status bar
+│   └── controller.py              # MinesweeperController: wires engine ↔ GUI,
+│                                  #   handles all user-interaction callbacks
 │
-├── ui/                        # User interface layer (Tkinter GUI)
+├── utils/                         # Utility / helper layer
 │   ├── __init__.py
-│   ├── app.py                 # Root application window and layout management
-│   ├── board_view.py          # Visual grid rendering and cell button management
-│   ├── status_bar.py          # Mine counter, timer, and game status display
-│   └── dialogs.py             # Win/Lose pop-ups and new game dialogs
+│   ├── timer.py                   # Game timer logic
+│   ├── validator.py               # Input validation helpers
+│   └── constants.py               # Global constants (colours, sizes, defaults)
 │
-├── utils/                     # Utility / helper layer
+├── tests/                         # Unit test suite
 │   ├── __init__.py
-│   ├── timer.py               # Game timer logic
-│   ├── validator.py           # Input validation helpers
-│   └── constants.py           # Global constants (colours, sizes, defaults)
+│   ├── test_core_logic.py         # Tests for board initialisation and mine placement
+│   ├── test_controller.py         # Tests for controller callbacks and state transitions
+│   └── test_validator.py          # Tests for input validation utilities
 │
-├── tests/                     # Unit test suite
-│   ├── __init__.py
-│   ├── test_board.py          # Tests for board initialisation and mine placement
-│   ├── test_cell.py           # Tests for cell state transitions
-│   ├── test_game_engine.py    # Tests for reveal logic and win/lose conditions
-│   └── test_validator.py      # Tests for input validation utilities
-│
-└── assets/                    # Static resources
-    ├── icon.ico               # Application window icon
-    └── images/                # Optional image assets (flags, mines, digits)
+└── assets/                        # Static resources
+    ├── icon.ico                   # Application window icon
+    └── images/                    # Image assets (flags, mines, digits)
 ```
 
 ---
@@ -109,13 +105,19 @@ of concerns, in line with the Single Responsibility Principle from SOLID.
 
 ```
 ┌──────────────────────────────────────────┐
-│            UI Layer  (ui/)               │
-│  Tkinter windows · grid rendering        │
+│          UI Layer  (app/gui.py)          │
+│  Qt6 MainWindow · grid rendering         │
 │  buttons · dialogs · status bar          │
 └───────────────────┬──────────────────────┘
                     │  calls
 ┌───────────────────▼──────────────────────┐
-│       Game Logic Layer  (game/)          │
+│    Controller Layer  (app/controller.py) │
+│  Wires GUI events to game logic          │
+│  Translates user actions → engine calls  │
+└───────────────────┬──────────────────────┘
+                    │  drives
+┌───────────────────▼──────────────────────┐
+│   Game Logic Layer  (app/core_logic.py)  │
 │  Board state · mine placement            │
 │  reveal rules · win/lose detection       │
 └───────────────────┬──────────────────────┘
@@ -130,12 +132,12 @@ of concerns, in line with the Single Responsibility Principle from SOLID.
 
 | Principle | Application |
 |-----------|-------------|
-| **SRP** — Single Responsibility | Each class has one clearly defined responsibility. `Board` manages grid state; `GameEngine` applies game rules; `BoardView` handles rendering. |
-| **OCP** — Open / Closed | Difficulty levels are defined as data objects. New difficulties can be added without modifying existing logic. |
-| **LSP** — Liskov Substitution | UI components extend base Tkinter widgets without altering their expected behaviour or contract. |
-| **ISP** — Interface Segregation | The UI and logic layers communicate through narrow, purpose-specific method calls rather than wide interfaces. |
-| **DIP** — Dependency Inversion | The UI layer depends on game logic abstractions rather than concrete implementations. |
-| **DRY** — Don't Repeat Yourself | Shared constants, colour definitions, and repeated validation logic are centralised in `utils/`. |
+| **SRP** — Single Responsibility | Each class has one clearly defined responsibility. `MinesweeperEngine` manages board state and rules; `MinesweeperController` handles event routing; `MainWindow` handles rendering only. |
+| **OCP** — Open / Closed | Difficulty levels and board shapes are defined as data objects. New variants can be added without modifying existing logic. |
+| **LSP** — Liskov Substitution | UI components subclass Qt6 base widgets without altering their expected behaviour or contract. |
+| **ISP** — Interface Segregation | The GUI and logic layers communicate through narrow, purpose-specific method calls rather than wide interfaces. |
+| **DIP** — Dependency Inversion | The controller depends on engine abstractions rather than concrete board implementations. |
+| **DRY** — Don't Repeat Yourself | Shared constants, colour definitions, and validation logic are centralised in `utils/`. |
 | **POLA** — Principle of Least Astonishment | Public methods do exactly what their names imply; no hidden side effects or unexpected state mutations. |
 
 ---
@@ -145,20 +147,16 @@ of concerns, in line with the Single Responsibility Principle from SOLID.
 | Technology | Version | Purpose |
 |------------|---------|---------|
 | **Python** | 3.10+ | Core programming language |
-| **Tkinter** | stdlib | Built-in GUI framework for the graphical interface |
-| **pytest** | 8.x | Unit testing framework |
-| **pytest-cov** | 5.x | Test coverage measurement and reporting |
-| **pytest-mock** | 3.x | Mocking utilities for isolated unit tests |
-| **pylint** | 3.x | Static code analysis and quality enforcement |
-| **black** | 24.x | Automatic code formatter (PEP 8 compliant) |
-| **isort** | 5.x | Automatic import sorting |
-| **pycodestyle** | 2.x | PEP 8 style compliance checker |
-| **PyInstaller** | 6.x | Packaging into a standalone distributable executable |
+| **PySide6** | 6.11.1 | Qt6 GUI framework — windows, widgets, dialogs, event loop |
+| **pytest** | 8.3.5 | Unit testing framework |
+| **pytest-cov** | 5.0.0 | Test coverage measurement and reporting |
+| **pytest-mock** | 3.14.0 | Mocking utilities for isolated unit tests |
+| **pylint** | 3.3.2 | Static code analysis and quality enforcement |
+| **black** | 24.10.0 | Automatic code formatter (PEP 8 compliant) |
+| **isort** | 5.13.2 | Automatic import sorting |
+| **pycodestyle** | 2.11.1 | PEP 8 style compliance checker |
+| **PyInstaller** | 6.11.1 | Packaging into a standalone distributable executable |
 | **Git / GitHub** | — | Version control and remote source code hosting |
-
-> **Note:** Tkinter is included in the Python standard library and does not require a separate
-> installation on most systems. On some Linux distributions it may need to be installed separately:
-> `sudo apt install python3-tk`.
 
 ---
 
@@ -198,6 +196,8 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+This installs PySide6 and all other required packages automatically.
+
 ---
 
 ## Running the Application
@@ -206,9 +206,17 @@ pip install -r requirements.txt
 python main.py
 ```
 
-The game window opens immediately. Use the menu bar to select a difficulty or start a new game.
+On launch, two dialogs appear in sequence asking you to select a **difficulty level** and a
+**board shape**. The game window opens immediately after confirming both choices.
 
-### Controls
+### Startup Dialogs
+
+| Dialog | Options |
+|--------|---------|
+| Difficulty | Łatwy (Easy) · Średni (Medium) · Trudny (Hard) |
+| Board shape | Prostokąt · Koło · Krzyż · Własny kształt |
+
+### In-game Controls
 
 | Action | Input |
 |--------|-------|
@@ -240,13 +248,13 @@ pytest -v
 ### Run with coverage report
 
 ```bash
-pytest --cov=game --cov=utils --cov-report=term-missing
+pytest --cov=app --cov=utils --cov-report=term-missing
 ```
 
 ### Generate an HTML coverage report
 
 ```bash
-pytest --cov=game --cov=utils --cov-report=html
+pytest --cov=app --cov=utils --cov-report=html
 # Open htmlcov/index.html in a browser
 ```
 
@@ -254,9 +262,8 @@ pytest --cov=game --cov=utils --cov-report=html
 
 | Module | Target |
 |--------|--------|
-| `game/board.py` | ≥ 90 % |
-| `game/cell.py` | ≥ 95 % |
-| `game/game_engine.py` | ≥ 90 % |
+| `app/core_logic.py` | ≥ 90 % |
+| `app/controller.py` | ≥ 85 % |
 | `utils/validator.py` | ≥ 95 % |
 
 ---
@@ -264,7 +271,7 @@ pytest --cov=game --cov=utils --cov-report=html
 ## Deployment & Packaging
 
 **PyInstaller** is used to package the application into a single standalone executable that can be
-distributed and run on a target machine without a Python installation.
+distributed and run on a target machine without a Python or PySide6 installation.
 
 ### Build a single-file executable
 
@@ -278,6 +285,9 @@ pyinstaller --onefile --windowed --icon=assets/icon.ico --name=Minesweeper main.
 | `--windowed` | Suppresses the console window on Windows and macOS |
 | `--icon` | Sets the application icon |
 | `--name` | Sets the output executable name |
+
+> **Note:** PySide6 bundles Qt6 shared libraries automatically. The resulting executable is
+> larger than a Tkinter build but requires no additional runtime on the target machine.
 
 The built executable is placed in the `dist/` directory:
 
@@ -301,13 +311,13 @@ The following enhancements are identified as candidates for future development i
 
 - **Custom board configuration** — allow users to specify arbitrary grid dimensions and mine counts
 - **Persistent high-score leaderboard** — record and display best completion times per difficulty
-- **Cascade reveal animation** — smooth animated flood-fill for a more polished user experience
-- **Theme support** — switchable dark and light colour schemes for improved accessibility
+- **Cascade reveal animation** — smooth animated flood-fill using Qt6 animation framework
+- **Theme support** — switchable dark and light colour schemes via Qt6 stylesheets (QSS)
 - **Replay and undo** — step backward through moves for post-game analysis and learning
 - **Seed-based board generation** — share and reproduce specific board configurations via a seed string
 - **Full keyboard navigation** — arrow keys and keyboard shortcuts for accessibility compliance
-- **Sound effects** — optional audio feedback for cell reveals, flag placement, and game-end events
-- **Localisation (i18n)** — multi-language support using Python's `gettext` module
+- **Sound effects** — optional audio feedback using Qt6 `QSoundEffect` or `QMediaPlayer`
+- **Localisation (i18n)** — multi-language support using Qt6's `QTranslator` mechanism
 - **Web-based interface** — port the decoupled game logic to a browser frontend via Flask or PyScript
 
 ---
