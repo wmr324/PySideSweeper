@@ -9,6 +9,8 @@ class MinesweeperEngine:
             "hard": {"rows": 18, "cols": 18, "mines_count": 60}
         }
         cfg = settings.get(difficulty, settings["easy"])
+
+        self.first_move = True
         
         self.rows = cfg["rows"]
         self.cols = cfg["cols"]
@@ -21,7 +23,6 @@ class MinesweeperEngine:
         self.won = False
 
         self._apply_shape_mask()
-        self.generate_board()
 
     def generate_random_board(self):
         mines_placed = 0
@@ -33,13 +34,15 @@ class MinesweeperEngine:
                 mines_placed += 1
         self._calculate_numbers()
 
-    def generate_board(self):
+    def generate_board(self, start_r: int, start_c: int):
         """Losuje miny tylko na aktywnych polach (wewnątrz kształtu)"""
-        active_cells = [(r, c) for r in range(self.rows) for c in range(self.cols) if self.board[r][c] != -2]
-        
+        active_cells = [
+            (r, c) for r in range(self.rows) for c in range(self.cols) 
+            if self.board[r][c] != -2 and (r, c) != (start_r, start_c)
+        ]
         actual_mines = min(self.mines_count, len(active_cells) - 1)
-        
         mine_positions = random.sample(active_cells, actual_mines)
+        
         for r, c in mine_positions:
             self.board[r][c] = -1
 
@@ -73,6 +76,10 @@ class MinesweeperEngine:
     def reveal_cell(self, r: int, c: int) -> bool:
         if self.game_over or self.won or self.state[r][c] != 'hidden':
             return True
+
+        if self.first_move:
+            self.first_move = False
+            self.generate_board(r, c)
 
         if self.board[r][c] == -1:
             self.state[r][c] = 'revealed'
@@ -126,3 +133,14 @@ class MinesweeperEngine:
                     if not (mid_r <= r < self.rows - mid_r or mid_c <= c < self.cols - mid_c):
                         self.board[r][c] = -2
                         self.state[r][c] = 'disabled'
+
+    def confirm_custom_shape_and_start(self, masked_board: list[list[int]]):
+        self.board = [row[:] for row in masked_board]
+        
+        for r in range(self.rows):
+            for c in range(self.cols):
+                if self.board[r][c] == -2:
+                    self.state[r][c] = 'disabled'
+                else:
+                    self.state[r][c] = 'hidden'
+                    

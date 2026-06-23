@@ -9,6 +9,13 @@ class MinesweeperController:
         self.logic = logic
         self.gui = gui
         
+        self.is_editor_mode = (self.logic.shape == "custom")
+
+        if self.is_editor_mode:
+            self.gui.save_button.show()
+            self.gui.save_button.clicked.connect(self.start_game_from_editor)
+            self.gui.setWindowTitle("Saper - TRYB EDYTORA (Klikaj, aby wycinać kształt)")
+        
         self.connect_signals()
 
     def connect_signals(self):
@@ -19,6 +26,16 @@ class MinesweeperController:
             btn.customContextMenuRequested.connect(lambda pos, r_val=r, c_val=c: self.handle_right_click(r_val, c_val))
 
     def handle_left_click(self, r: int, c: int):
+        if self.is_editor_mode:
+            btn = self.gui.buttons[(r, c)]
+            if self.logic.board[r][c] == 0:
+                self.logic.board[r][c] = -2
+                btn.setStyleSheet("background-color: black;")
+            else:
+                self.logic.board[r][c] = 0
+                btn.setStyleSheet("")
+            return
+
         if self.logic.game_over or self.logic.won:
             return
 
@@ -35,11 +52,20 @@ class MinesweeperController:
             self.show_popup("Zwycięstwo!", "Oczyściłeś całą planszę. Wygrałeś!", QMessageBox.Icon.Information)
 
     def handle_right_click(self, r: int, c: int):
-        if self.logic.game_over or self.logic.won:
+        if self.is_editor_mode or self.logic.game_over or self.logic.won:
             return
 
         self.logic.toggle_flag(r, c)
+        self.update_gui_board()
 
+    def start_game_from_editor(self):
+        """Zatwierdza wyklikany kształt, generuje miny i uruchamia właściwą grę"""
+        self.is_editor_mode = False
+        self.gui.save_button.hide()
+        self.gui.setWindowTitle("Saper 2026 - Gra rozpoczęta!")
+
+        self.logic.confirm_custom_shape_and_start(self.logic.board)
+        
         self.update_gui_board()
 
     def update_gui_board(self):
@@ -76,7 +102,6 @@ class MinesweeperController:
                     btn.setStyleSheet("")
 
     def reveal_all_mines(self):
-        """Pomocnicza funkcja pokazująca wszystkie bomby po przegranej"""
         for r in range(self.logic.rows):
             for c in range(self.logic.cols):
                 if self.logic.board[r][c] == -1:
