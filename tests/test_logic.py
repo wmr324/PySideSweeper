@@ -31,7 +31,7 @@ def count_disabled(engine):
                for c in range(engine.cols))
 
 
-def active_cells(engine)
+def active_cells(engine):
     return [(r, c)
             for r in range(engine.rows)
             for c in range(engine.cols)
@@ -396,6 +396,18 @@ class TestToggleFlag:
 # ─────────────────────────────────────────────────────────────
 
 class TestWinCondition:
+    
+    def test_win_with_disabled_cells(self):
+    e = make_engine("easy", shape="circle")
+
+    for r in range(e.rows):
+        for c in range(e.cols):
+            if e.board[r][c] not in (-1, -2):
+                e.state[r][c] = "revealed"
+
+    e._check_win_condition()
+
+    assert e.won is True
 
     def _reveal_all_safe(self, engine):
         """Manually reveal every non-mine cell to trigger win detection."""
@@ -439,6 +451,7 @@ class TestWinCondition:
                     e.state[r][c] = 'revealed'
         e._check_win_condition()
         assert e.won is True
+        
 
 
 # ─────────────────────────────────────────────────────────────
@@ -511,6 +524,23 @@ def e_rows_cols_active(engine):
 # ─────────────────────────────────────────────────────────────
 
 class TestConfirmCustomShape:
+
+    def test_custom_shape_cells_remain_disabled(self):
+    e = make_engine("easy", shape="custom")
+
+    board = [
+        [0, -2],
+        [0, 0]
+    ]
+
+    e.rows = 2
+    e.cols = 2
+    e.board = [[0] * 2 for _ in range(2)]
+    e.state = [["hidden"] * 2 for _ in range(2)]
+
+    e.confirm_custom_shape_and_start(board)
+
+    assert e.state[0][1] == "disabled"
 
     def _editor_board(self, rows=5, cols=5):
         """5×5 board with the top-right corner cut out (set to -2)."""
@@ -632,7 +662,9 @@ class TestIntegrationScenarios:
                     assert e.game_over is True
                     # Further clicks must be ignored
                     e.reveal_cell(0, 0)
-                    assert e.state[0][0] != 'revealed' or e.board[0][0] != -1
+                    old_state = [row[:] for row in e.state]
+                    e.reveal_cell(0, 0)
+                    assert e.state == old_state
                     return
 
     def test_flags_do_not_count_toward_win(self):
