@@ -1,5 +1,6 @@
 # app/core_logic.py
 import random
+import time
 
 class MinesweeperEngine:
     def __init__(self, difficulty="easy", shape="default"):
@@ -21,6 +22,9 @@ class MinesweeperEngine:
         self.state = [['hidden' for _ in range(self.cols)] for _ in range(self.rows)]
         self.game_over = False
         self.won = False
+
+        self.start_time = None
+        self.total_time = 0
 
         self._apply_shape_mask()
 
@@ -80,6 +84,7 @@ class MinesweeperEngine:
         if self.first_move:
             self.first_move = False
             self.generate_board(r, c)
+            self.start_time = time.time()
 
         if self.board[r][c] == -1:
             self.state[r][c] = 'revealed'
@@ -115,6 +120,8 @@ class MinesweeperEngine:
                 if self.board[r][c] != -1 and self.state[r][c] != 'revealed':
                     return
         self.won = True
+        if self.start_time:
+            self.total_time = int(time.time() - self.start_time)
 
     def _apply_shape_mask(self):
         center_r = self.rows / 2 - 0.5

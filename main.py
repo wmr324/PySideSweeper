@@ -1,11 +1,28 @@
 if __name__ == "__main__":
     import sys
-    from PySide6.QtWidgets import QApplication, QInputDialog
+    from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
     from app.core_logic import MinesweeperEngine
     from app.gui import MainWindow
     from app.controller import MinesweeperController
+    from app.database import ScoreboardDatabase
 
     app = QApplication(sys.argv)
+
+    db = ScoreboardDatabase()
+
+    menu_options = ["Uruchom Grę", "Pokaż Tabelę Wyników"]
+    choice, ok_menu = QInputDialog.getItem(None, "Saper 2026", "Co chcesz zrobić?", menu_options, 0, False)
+    
+    if ok_menu and choice == "Pokaż Tabelę Wyników":
+        top_scores = db.get_top_scores(10)
+        if not top_scores:
+            QMessageBox.information(None, "Wyniki", "Brak zapisanych wyników!")
+        else:
+            text = "🏆 TOP 10 NAJLEPSZYCH WYNIKÓW 🏆\n\n"
+            for idx, (player, diff, shape, duration) in enumerate(top_scores, 1):
+                text += f"{idx}. {player} - {diff} ({shape}) - {duration}s\n"
+            QMessageBox.information(None, "Saper 2026 - Hall of Fame", text)
+        sys.exit(0)
     
     difficulties = ["easy", "medium", "hard"]
     diff, ok1 = QInputDialog.getItem(None, "Saper 2026", "Wybierz poziom trudności:", difficulties, 0, False)

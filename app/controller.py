@@ -1,8 +1,10 @@
 # app/controller.py
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QMessageBox, QInputDialog
+from app.database import ScoreboardDatabase, GameResultSchema
 from app.core_logic import MinesweeperEngine
 from app.gui import MainWindow
+from pydantic import ValidationError
 
 class MinesweeperController:
     def __init__(self, logic: MinesweeperEngine, gui: MainWindow):
@@ -15,6 +17,8 @@ class MinesweeperController:
             self.gui.save_button.show()
             self.gui.save_button.clicked.connect(self.start_game_from_editor)
             self.gui.setWindowTitle("Saper - TRYB EDYTORA (Klikaj, aby wycinać kształt)")
+
+        self.db = ScoreboardDatabase()
         
         self.connect_signals()
 
@@ -48,8 +52,8 @@ class MinesweeperController:
             self.show_popup("Koniec gry!", "Trafiłeś na minę. Przegrałeś!", QMessageBox.Icon.Critical)
             self.reveal_all_mines()
         elif self.logic.won:
-            self.gui.setWindowTitle("Saper - WYGRANA! Gratulacje!")
-            self.show_popup("Zwycięstwo!", "Oczyściłeś całą planszę. Wygrałeś!", QMessageBox.Icon.Information)
+            self.update_gui_board()
+            self.handle_win_game()
 
     def handle_right_click(self, r: int, c: int):
         if self.is_editor_mode or self.logic.game_over or self.logic.won:
@@ -58,8 +62,33 @@ class MinesweeperController:
         self.logic.toggle_flag(r, c)
         self.update_gui_board()
 
+    def handle_win_game(self):
+        while True:
+            name, ok = QInputDialog.getText(
+                self.gui, "Zwycięstwo!", 
+                f"Brawo! Twój czas to {self.logic.total_time} sekund.\nWpisz swoje imię (2-15 znaków, alfanumeryczne):"
+            )
+            if not ok:
+                break
+            
+            try:
+                validated_data = GameResultSchema(
+                    player_name=name,
+                    difficulty=self.logic.difficulty if hasattr(self.logic, 'difficulty') else "easy",
+                    shape=self.logic.shape,
+                    score_time=max(1, self.logic.total_time)
+                )
+                
+                self.db.save_score(validated_data)
+                self.show_popup("Zapisano!", "Twój wynik został dodany do bazy danych!", QMessageBox.Icon.Information)
+                self.show_scoreboard()
+                break
+                
+            except ValidationError as e:
+                error_msg = e.errors()[0]['msg']
+                self.show_popup("Błąd walidacji!", f"Niepoprawne imię: {error_msg}", QMessageBox.Icon.Warning)
+
     def start_game_from_editor(self):
-        """Zatwierdza wyklikany kształt, generuje miny i uruchamia właściwą grę"""
         self.is_editor_mode = False
         self.gui.save_button.hide()
         self.gui.setWindowTitle("Saper 2026 - Gra rozpoczęta!")
@@ -114,3 +143,19 @@ class MinesweeperController:
         msg_box.setText(message)
         msg_box.setStandardButtons(QMessageBox.StandardButton.Ok)
         msg_box.exec()
+
+    def show_scoreboard(self):
+        top_scores = self.db.get_top_scores(limit=10)
+        
+        if not top_scores:
+            self.show_popup("Tabela Wyników", "Brak zapisanych wyników. Bądź pierwszy!", QMessageBox.Icon.Information)
+            return
+            
+        text = "🏆 TOP 10 NAJLEPSZYCH WYNIKÓW 🏆\n\n"
+        text += f"{'Miejsce':<8}{'Gracz':<15}{'Poziom':<12}{'Kształt':<15}{'Czas (s)':<10}\n"
+        text += "-" * 60 + "\n"
+        
+        for idx, (player, diff, shape, duration) in enumerate(top_scores, 1):
+            text += f"{idx:<8}{player:<15}{diff:<12}{shape:<15}{duration:<10}\n"
+            
+        QMessageBox.information(self.gui, "Saper 2026 - Hall of Fame", text)
