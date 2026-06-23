@@ -17,6 +17,7 @@ class MinesweeperEngine:
         self.cols = cfg["cols"]
         self.mines_count = cfg["mines_count"]
         self.shape = shape
+        self.difficulty = difficulty
         
         self.board = [[0 for _ in range(self.cols)] for _ in range(self.rows)]
         self.state = [['hidden' for _ in range(self.cols)] for _ in range(self.rows)]
@@ -117,8 +118,10 @@ class MinesweeperEngine:
     def _check_win_condition(self):
         for r in range(self.rows):
             for c in range(self.cols):
-                if self.board[r][c] != -1 and self.state[r][c] != 'revealed':
-                    return
+                if self.board[r][c] != -1 and self.board[r][c] != -2:
+                    if self.state[r][c] != 'revealed':
+                        return
+                    
         self.won = True
         if self.start_time:
             self.total_time = int(time.time() - self.start_time)

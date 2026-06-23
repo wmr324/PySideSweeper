@@ -10,17 +10,42 @@ class MinesweeperController:
     def __init__(self, logic: MinesweeperEngine, gui: MainWindow):
         self.logic = logic
         self.gui = gui
-        
-        self.is_editor_mode = (self.logic.shape == "custom")
-
-        if self.is_editor_mode:
-            self.gui.save_button.show()
-            self.gui.save_button.clicked.connect(self.start_game_from_editor)
-            self.gui.setWindowTitle("Saper - TRYB EDYTORA (Klikaj, aby wycinać kształt)")
-
         self.db = ScoreboardDatabase()
+
+        self.is_editor_mode = False
+
+        self.connect_board_events()
+
+        self.gui.act_easy.triggered.connect(lambda: self.change_game_config("easy", self.logic.shape))
+        self.gui.act_medium.triggered.connect(lambda: self.change_game_config("medium", self.logic.shape))
+        self.gui.act_hard.triggered.connect(lambda: self.change_game_config("hard", self.logic.shape))
         
-        self.connect_signals()
+        self.gui.act_shape_default.triggered.connect(lambda: self.change_game_config(None, "default"))
+        self.gui.act_shape_circle.triggered.connect(lambda: self.change_game_config(None, "circle"))
+        self.gui.act_shape_cross.triggered.connect(lambda: self.change_game_config(None, "cross"))
+        
+        self.gui.act_shape_custom.triggered.connect(self.handle_custom_shape_menu)
+        
+        self.gui.act_scores.triggered.connect(self.show_scoreboard)
+        self.gui.act_restart.triggered.connect(lambda: self.change_game_config(None, self.logic.shape))
+
+    def change_game_config(self, difficulty, shape):
+        from app.core_logic import MinesweeperEngine
+        self.is_editor_mode = False
+
+        current_diff = difficulty if difficulty else (self.logic.difficulty if hasattr(self.logic, 'difficulty') else "easy")
+
+        self.logic = MinesweeperEngine(difficulty=current_diff, shape=shape)
+        self.gui.init_grid(self.logic.rows, self.logic.cols)     
+        self.connect_board_events()
+
+        self.update_gui_board()
+
+    def connect_board_events(self):
+        for (r, c), btn in self.gui.buttons.items():
+            btn.clicked.connect(lambda checked=False, r_val=r, c_val=c: self.handle_left_click(r_val, c_val))
+            btn.setContextMenuPolicy(Qt.CustomContextMenu)
+            btn.customContextMenuRequested.connect(lambda pos, r_val=r, c_val=c: self.handle_right_click(r_val, c_val))
 
     def connect_signals(self):
         for (r, c), btn in self.gui.buttons.items():
@@ -28,6 +53,20 @@ class MinesweeperController:
 
             btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             btn.customContextMenuRequested.connect(lambda pos, r_val=r, c_val=c: self.handle_right_click(r_val, c_val))
+
+    def handle_custom_shape_menu(self):
+        self.change_game_config(self.logic.difficulty, "custom")
+
+        self.is_editor_mode = True
+        self.gui.setWindowTitle("Saper - TRYB EDYTORA (Klikaj kafelki, aby zablokować pola)")
+
+        if hasattr(self.gui, 'save_button'):
+            self.gui.save_button.show()
+            try: self.gui.save_button.clicked.disconnect()
+            except RuntimeError: pass
+            self.gui.save_button.clicked.connect(self.start_game_from_editor)
+        else:
+            self.show_popup("Tryb Edytora", "Zaprojektuj planszę. Ponieważ nie dodano jeszcze przycisku zapisu w GUI, gra uruchomi się automatycznie po kliknięciu w menu 'Restartuj Grę'.", QMessageBox.Icon.Information)
 
     def handle_left_click(self, r: int, c: int):
         if self.is_editor_mode:
@@ -90,11 +129,11 @@ class MinesweeperController:
 
     def start_game_from_editor(self):
         self.is_editor_mode = False
-        self.gui.save_button.hide()
+        if hasattr(self.gui, 'save_button'):
+            self.gui.save_button.hide()
         self.gui.setWindowTitle("Saper 2026 - Gra rozpoczęta!")
 
         self.logic.confirm_custom_shape_and_start(self.logic.board)
-        
         self.update_gui_board()
 
     def update_gui_board(self):
@@ -103,10 +142,10 @@ class MinesweeperController:
                 cell_state = self.logic.state[r][c] # 'hidden', 'revealed', 'flagged'
                 btn = self.gui.buttons[(r, c)]
 
-                if cell_state == 'disabled':
+                if cell_state == 'disabled' or self.logic.board[r][c] == -2:
                     btn.setEnabled(False)
                     btn.setText("")
-                    btn.setStyleSheet("background-color: transparent; border: none;")
+                    btn.setStyleSheet("background-color: #1e1e1e; border: none;")
 
                 elif cell_state == 'revealed':
                     btn.setEnabled(False)
@@ -158,4 +197,8 @@ class MinesweeperController:
         for idx, (player, diff, shape, duration) in enumerate(top_scores, 1):
             text += f"{idx:<8}{player:<15}{diff:<12}{shape:<15}{duration:<10}\n"
             
-        QMessageBox.information(self.gui, "Saper 2026 - Hall of Fame", text)
+        box = QMessageBox(self.gui)
+        box.setWindowTitle("Saper 2026 - Hall of Fame")
+        box.setText(text)
+        box.setStyleSheet("font-family: monospace;")
+        box.exec()
