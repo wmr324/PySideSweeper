@@ -10,3 +10,6 @@ app/__pycache__/
 
 *.db
 *.sqlite3
+
+build/
+dist/
