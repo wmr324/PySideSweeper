@@ -47,21 +47,23 @@ easy to extend.
 ## Features
 
 - **Classic Minesweeper gameplay** — faithful recreation of the original rules and mechanics
-- **Hidden mine grid** — mines are randomly placed at the start of each new game
+- **Hidden mine grid** — mines are randomly placed on the first click of each new game, guaranteeing a safe first move
 - **Cell revealing** — left-click to reveal a cell; safe cells display adjacent mine counts
 - **Mine flagging** — right-click to place or remove a flag on a suspected mine
 - **Win / Lose detection** — the game correctly evaluates and announces both end conditions
 - **New game / restart** — start a fresh game at any time without restarting the application
-- **Difficulty levels** — Easy, Medium, and Hard configurations with distinct grid sizes
-- **Board shapes** — Rectangle, Circle, Cross, and Custom (user-drawn) grid shapes
-- **Input validation & error handling** — all interactions and internal state transitions are validated
+- **Difficulty levels** — Easy (10×10, 12 mines), Medium (14×14, 30 mines), and Hard (18×18, 60 mines)
+- **Board shapes** — Classic (square), Circle, Cross, and Custom (user-drawn editor mode)
+- **Custom shape editor** — block individual cells to define a custom board layout before the game starts
+- **Persistent scoreboard** — completion times are saved to a local SQLite database and displayed in a Hall of Fame
+- **Input validation** — player names are validated (2–15 alphanumeric characters) using Pydantic before saving
 
 ---
 
 ## Project Structure
 
-The project follows a **modular architecture** that separates responsibilities into four distinct
-layers: UI, game logic, utilities, and tests. No layer depends on layers above it.
+The project follows a **modular architecture** that separates responsibilities into distinct
+layers: UI, game logic, data persistence, and tests. No layer depends on layers above it.
 
 ```
 minesweeper/
@@ -73,23 +75,18 @@ minesweeper/
 ├── app/                           # Core application package
 │   ├── __init__.py
 │   ├── core_logic.py              # MinesweeperEngine: board state, mine placement,
-│   │                              #   reveal rules, win/lose detection
+│   │                              #   reveal rules, shape masks, win/lose detection
 │   ├── gui.py                     # MainWindow: Qt6 window, grid rendering,
-│   │                              #   dialogs, status bar
-│   └── controller.py              # MinesweeperController: wires engine ↔ GUI,
-│                                  #   handles all user-interaction callbacks
-│
-├── utils/                         # Utility / helper layer
-│   ├── __init__.py
-│   ├── timer.py                   # Game timer logic
-│   ├── validator.py               # Input validation helpers
-│   └── constants.py               # Global constants (colours, sizes, defaults)
+│   │                              #   menu bar, dialogs, tile scaling
+│   ├── controller.py              # MinesweeperController: wires engine ↔ GUI,
+│   │                              #   handles all user-interaction callbacks
+│   └── database.py                # ScoreboardDatabase: SQLite persistence;
+│                                  #   GameResultSchema: Pydantic validation model
 │
 ├── tests/                         # Unit test suite
 │   ├── __init__.py
-│   ├── test_core_logic.py         # Tests for board initialisation and mine placement
-│   ├── test_controller.py         # Tests for controller callbacks and state transitions
-│   └── test_validator.py          # Tests for input validation utilities
+│   └── test_core_logic.py         # Tests for MinesweeperEngine (board init,
+│                                  #   mine placement, reveal, flags, shapes, win/lose)
 │
 └── assets/                        # Static resources
     ├── icon.ico                   # Application window icon
@@ -107,7 +104,7 @@ of concerns, in line with the Single Responsibility Principle from SOLID.
 ┌──────────────────────────────────────────┐
 │          UI Layer  (app/gui.py)          │
 │  Qt6 MainWindow · grid rendering         │
-│  buttons · dialogs · status bar          │
+│  menu bar · dialogs · tile scaling       │
 └───────────────────┬──────────────────────┘
                     │  calls
 ┌───────────────────▼──────────────────────┐
@@ -123,8 +120,8 @@ of concerns, in line with the Single Responsibility Principle from SOLID.
 └───────────────────┬──────────────────────┘
                     │  uses
 ┌───────────────────▼──────────────────────┐
-│     Utility / Helper Layer  (utils/)     │
-│  Timer · constants · validators          │
+│   Persistence Layer  (app/database.py)   │
+│  SQLite scores · Pydantic validation     │
 └──────────────────────────────────────────┘
 ```
 
@@ -132,12 +129,12 @@ of concerns, in line with the Single Responsibility Principle from SOLID.
 
 | Principle | Application |
 |-----------|-------------|
-| **SRP** — Single Responsibility | Each class has one clearly defined responsibility. `MinesweeperEngine` manages board state and rules; `MinesweeperController` handles event routing; `MainWindow` handles rendering only. |
+| **SRP** — Single Responsibility | Each class has one clearly defined responsibility. `MinesweeperEngine` manages board state and rules; `MinesweeperController` handles event routing; `MainWindow` handles rendering only; `ScoreboardDatabase` handles persistence. |
 | **OCP** — Open / Closed | Difficulty levels and board shapes are defined as data objects. New variants can be added without modifying existing logic. |
 | **LSP** — Liskov Substitution | UI components subclass Qt6 base widgets without altering their expected behaviour or contract. |
 | **ISP** — Interface Segregation | The GUI and logic layers communicate through narrow, purpose-specific method calls rather than wide interfaces. |
 | **DIP** — Dependency Inversion | The controller depends on engine abstractions rather than concrete board implementations. |
-| **DRY** — Don't Repeat Yourself | Shared constants, colour definitions, and validation logic are centralised in `utils/`. |
+| **DRY** — Don't Repeat Yourself | Shared configuration (difficulty settings, board dimensions) is centralised in `core_logic.py`. |
 | **POLA** — Principle of Least Astonishment | Public methods do exactly what their names imply; no hidden side effects or unexpected state mutations. |
 
 ---
@@ -148,6 +145,8 @@ of concerns, in line with the Single Responsibility Principle from SOLID.
 |------------|---------|---------|
 | **Python** | 3.10+ | Core programming language |
 | **PySide6** | 6.11.1 | Qt6 GUI framework — windows, widgets, dialogs, event loop |
+| **pydantic** | — | Player name validation via `GameResultSchema` |
+| **sqlite3** | stdlib | Persistent scoreboard storage (built-in, no extra install) |
 | **pytest** | 8.3.5 | Unit testing framework |
 | **pytest-cov** | 5.0.0 | Test coverage measurement and reporting |
 | **pytest-mock** | 3.14.0 | Mocking utilities for isolated unit tests |
@@ -196,7 +195,7 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-This installs PySide6 and all other required packages automatically.
+This installs PySide6, Pydantic, and all other required packages automatically.
 
 ---
 
@@ -206,15 +205,7 @@ This installs PySide6 and all other required packages automatically.
 python main.py
 ```
 
-On launch, two dialogs appear in sequence asking you to select a **difficulty level** and a
-**board shape**. The game window opens immediately after confirming both choices.
-
-### Startup Dialogs
-
-| Dialog | Options |
-|--------|---------|
-| Difficulty | Łatwy (Easy) · Średni (Medium) · Trudny (Hard) |
-| Board shape | Prostokąt · Koło · Krzyż · Własny kształt |
+The game window opens immediately. Use the **menu bar** to configure the game before or during play.
 
 ### In-game Controls
 
@@ -222,16 +213,28 @@ On launch, two dialogs appear in sequence asking you to select a **difficulty le
 |--------|-------|
 | Reveal a cell | Left-click |
 | Place / remove a flag | Right-click |
-| New game | Menu → Game → New Game |
-| Change difficulty | Menu → Game → Difficulty |
-| Quit | Menu → Game → Quit |
+| Change difficulty | Menu → Game → Difficulty level |
+| Change board shape | Menu → Game → Board shape |
+| Open custom shape editor | Menu → Game → Board shape → Custom shape (Editor)... |
+| View Hall of Fame | Menu → Game → 🏆 Hall of Fame |
+| Restart game | Menu → Game → Restart Game |
+| Quit | Menu → Game → Exit |
+
+### Board Shapes
+
+| Shape | Description |
+|-------|-------------|
+| Classic (Square) | Standard rectangular grid |
+| Circle | Elliptical mask applied to the grid |
+| Cross | Cross-shaped active area |
+| Custom (Editor) | Click tiles to disable them, then confirm to start |
 
 ---
 
 ## Testing
 
-The project includes a unit test suite that covers all key functions across the game logic and
-utility layers. Tests are written with **pytest** and mirror the source module structure.
+The project includes a unit test suite that covers all key functions of the game logic layer.
+Tests are written with **pytest** and located in `tests/test_core_logic.py`.
 
 ### Run all tests
 
@@ -248,13 +251,13 @@ pytest -v
 ### Run with coverage report
 
 ```bash
-pytest --cov=app --cov=utils --cov-report=term-missing
+pytest --cov=app --cov-report=term-missing
 ```
 
 ### Generate an HTML coverage report
 
 ```bash
-pytest --cov=app --cov=utils --cov-report=html
+pytest --cov=app --cov-report=html
 # Open htmlcov/index.html in a browser
 ```
 
@@ -264,7 +267,7 @@ pytest --cov=app --cov=utils --cov-report=html
 |--------|--------|
 | `app/core_logic.py` | ≥ 90 % |
 | `app/controller.py` | ≥ 85 % |
-| `utils/validator.py` | ≥ 95 % |
+| `app/database.py` | ≥ 80 % |
 
 ---
 
@@ -309,8 +312,6 @@ rm -rf build/ dist/ *.spec
 
 The following enhancements are identified as candidates for future development iterations:
 
-- **Custom board configuration** — allow users to specify arbitrary grid dimensions and mine counts
-- **Persistent high-score leaderboard** — record and display best completion times per difficulty
 - **Cascade reveal animation** — smooth animated flood-fill using Qt6 animation framework
 - **Theme support** — switchable dark and light colour schemes via Qt6 stylesheets (QSS)
 - **Replay and undo** — step backward through moves for post-game analysis and learning
