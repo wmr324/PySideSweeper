@@ -17,6 +17,7 @@ class MainWindow(QMainWindow):
         self.act_easy = self.diff_menu.addAction("Łatwy (10x10)")
         self.act_medium = self.diff_menu.addAction("Średni (14x14)")
         self.act_hard = self.diff_menu.addAction("Trudny (18x18)")
+        self.act_custom = self.diff_menu.addAction("Własny...")
 
         self.shape_menu = self.game_menu.addMenu("Kształt planszy")
         self.act_shape_default = self.shape_menu.addAction("Klasyczny (Kwadrat)")

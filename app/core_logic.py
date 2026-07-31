@@ -1,13 +1,21 @@
 # app/core_logic.py
 import random
 import time
+from app.config_manager import ConfigManager
 
 class MinesweeperEngine:
     def __init__(self, difficulty="easy", shape="default"):
+        config = ConfigManager.load_config()
+
         settings = {
             "easy": {"rows": 10, "cols": 10, "mines_count": 12},
             "medium": {"rows": 14, "cols": 14, "mines_count": 30},
-            "hard": {"rows": 18, "cols": 18, "mines_count": 60}
+            "hard": {"rows": 18, "cols": 18, "mines_count": 60},
+            "custom": {
+                "rows": config.get("height", 10), 
+                "cols": config.get("width", 10), 
+                "mines_count": config.get("mines", 10)
+            }
         }
         cfg = settings.get(difficulty, settings["easy"])
 

@@ -1,9 +1,11 @@
 # app/controller.py
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox, QInputDialog
+from PySide6.QtWidgets import QMessageBox, QInputDialog, QDialog
 from app.database import ScoreboardDatabase, GameResultSchema
 from app.core_logic import MinesweeperEngine
 from app.gui import MainWindow
+from app.config_manager import ConfigManager
+from app.custom_size_dialog import CustomSizeDialog
 from pydantic import ValidationError
 
 class MinesweeperController:
@@ -19,11 +21,11 @@ class MinesweeperController:
         self.gui.act_easy.triggered.connect(lambda: self.change_game_config("easy", self.logic.shape))
         self.gui.act_medium.triggered.connect(lambda: self.change_game_config("medium", self.logic.shape))
         self.gui.act_hard.triggered.connect(lambda: self.change_game_config("hard", self.logic.shape))
+        self.gui.act_custom.triggered.connect(self.open_custom_size_window)
         
         self.gui.act_shape_default.triggered.connect(lambda: self.change_game_config(None, "default"))
         self.gui.act_shape_circle.triggered.connect(lambda: self.change_game_config(None, "circle"))
-        self.gui.act_shape_cross.triggered.connect(lambda: self.change_game_config(None, "cross"))
-        
+        self.gui.act_shape_cross.triggered.connect(lambda: self.change_game_config(None, "cross")) 
         self.gui.act_shape_custom.triggered.connect(self.handle_custom_shape_menu)
         
         self.gui.act_scores.triggered.connect(self.show_scoreboard)
@@ -36,9 +38,9 @@ class MinesweeperController:
         current_diff = difficulty if difficulty else (self.logic.difficulty if hasattr(self.logic, 'difficulty') else "easy")
 
         self.logic = MinesweeperEngine(difficulty=current_diff, shape=shape)
+
         self.gui.init_grid(self.logic.rows, self.logic.cols)     
         self.connect_board_events()
-
         self.update_gui_board()
 
     def connect_board_events(self):
@@ -126,6 +128,29 @@ class MinesweeperController:
             except ValidationError as e:
                 error_msg = e.errors()[0]['msg']
                 self.show_popup("Błąd walidacji!", f"Niepoprawne imię: {error_msg}", QMessageBox.Icon.Warning)
+
+    def open_custom_size_window(self):
+        # Pobieramy obecne ustawienia z config.json
+        config = ConfigManager.load_config()
+        
+        dialog = CustomSizeDialog(
+            self.gui, 
+            current_w=config.get("width", 10), 
+            current_h=config.get("height", 10), 
+            current_mines=config.get("mines", 10)
+        )
+        
+        if dialog.exec() == QDialog.Accepted:
+            width, height, mines = dialog.get_values()
+            
+            # 1. Zapisujemy nowe wymiary w config.json
+            config["width"] = width
+            config["height"] = height
+            config["mines"] = mines
+            ConfigManager.save_config(config)
+
+            # 2. Restartujemy grę w trybie custom z wybranym kształtem
+            self.change_game_config("custom", self.logic.shape)
 
     def start_game_from_editor(self):
         self.is_editor_mode = False
