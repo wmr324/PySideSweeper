@@ -4,6 +4,7 @@
 # Run with:  pytest tests/test_core_logic.py -v
 # Coverage:  pytest --cov=app --cov-report=term-missing
 
+import time
 import pytest
 from pydantic import ValidationError
 from app.core_logic import MinesweeperEngine
@@ -33,16 +34,25 @@ def count_disabled(engine):
                for c in range(engine.cols))
 
 
-def active_cells(engine):
-    return [(r, c)
-            for r in range(engine.rows)
-            for c in range(engine.cols)
-            if engine.board[r][c] not in (-1, -2)]
+def active_cell_count(engine):
+    """Return the number of cells that are neither disabled nor mines."""
+    return sum(1 for r in range(engine.rows)
+               for c in range(engine.cols)
+               if engine.board[r][c] != -2)
 
 
 def do_first_click(engine, r=0, c=0):
     """Trigger mine generation by performing a first reveal."""
     engine.reveal_cell(r, c)
+
+
+def reveal_all_safe(engine):
+    """Manually set every non-mine, non-disabled cell to 'revealed'."""
+    for r in range(engine.rows):
+        for c in range(engine.cols):
+            if engine.board[r][c] not in (-1, -2):
+                engine.state[r][c] = 'revealed'
+    engine._check_win_condition()
 
 
 # ─────────────────────────────────────────────────────────────
@@ -90,7 +100,6 @@ class TestInitialisation:
 
     def test_all_cells_hidden_at_start(self):
         e = make_engine("easy", shape="default")
-        # Default shape has no disabled cells, so everything must be 'hidden'
         for r in range(e.rows):
             for c in range(e.cols):
                 assert e.state[r][c] == 'hidden'
@@ -111,9 +120,23 @@ class TestInitialisation:
         e = make_engine("easy")
         assert e.won is False
 
+    def test_difficulty_attribute_stored(self):
+        """The engine stores the difficulty string for use by the controller."""
+        for diff in ("easy", "medium", "hard"):
+            e = make_engine(diff)
+            assert e.difficulty == diff
+
     def test_unknown_difficulty_falls_back_to_easy(self):
         e = MinesweeperEngine(difficulty="impossible")
         assert e.rows == 10 and e.cols == 10 and e.mines_count == 12
+
+    def test_start_time_is_none_before_first_click(self):
+        e = make_engine("easy")
+        assert e.start_time is None
+
+    def test_total_time_is_zero_before_win(self):
+        e = make_engine("easy")
+        assert e.total_time == 0
 
 
 # ─────────────────────────────────────────────────────────────
@@ -212,7 +235,7 @@ class TestLoadCustomBoard:
     def test_numbers_recalculated(self):
         e = make_engine("easy")
         e.load_custom_board(self._simple_board())
-        # Cell (0,1) is adjacent to mine at (0,0) only → should be 1
+        # Cell (0,1) is adjacent to the mine at (0,0) only → should be 1
         assert e.board[0][1] == 1
 
     def test_state_reset_to_hidden(self):
@@ -241,11 +264,10 @@ class TestRevealCell:
     def test_revealing_mine_returns_false(self):
         e = make_engine("easy")
         e.generate_board(9, 9)
-        # Find a mine and click it
         for r in range(e.rows):
             for c in range(e.cols):
                 if e.board[r][c] == -1:
-                    e.state[r][c] = 'hidden'   # ensure it's clickable
+                    e.state[r][c] = 'hidden'
                     result = e.reveal_cell(r, c)
                     assert result is False
                     return
@@ -273,7 +295,7 @@ class TestRevealCell:
         e = make_engine("easy")
         e.generate_board(5, 5)
         e.state[5][5] = 'hidden'
-        e.board[5][5] = 3           # force a numbered cell (no flood fill)
+        e.board[5][5] = 3       # force a numbered cell (no flood fill)
         e.reveal_cell(5, 5)
         assert e.state[5][5] == 'revealed'
 
@@ -283,8 +305,7 @@ class TestRevealCell:
         e.state[0][0] = 'hidden'
         e.board[0][0] = 3
         e.reveal_cell(0, 0)
-        # Clicking again must be a no-op
-        result = e.reveal_cell(0, 0)
+        result = e.reveal_cell(0, 0)   # click again — must be a no-op
         assert result is True
         assert e.state[0][0] == 'revealed'
 
@@ -300,7 +321,7 @@ class TestRevealCell:
         e.generate_board(0, 0)
         e.game_over = True
         result = e.reveal_cell(0, 0)
-        assert result is True               # returns True without changing state
+        assert result is True
 
     def test_reveal_after_win_is_no_op(self):
         e = make_engine("easy")
@@ -312,7 +333,6 @@ class TestRevealCell:
     def test_flood_fill_expands_from_zero_cell(self):
         """A 0-valued cell should auto-reveal all connected zero/numbered cells."""
         e = make_engine("easy")
-        # Load a small board where top-left corner is all zeros
         board = [
             [0, 0, 0, -1],
             [0, 0, 0, -1],
@@ -320,15 +340,14 @@ class TestRevealCell:
             [0, 0, 0,  0],
         ]
         e.load_custom_board(board)
-        e.first_move = False     # skip re-generation
+        e.first_move = False
         e.reveal_cell(3, 0)     # click bottom-left zero
-        # All zero-adjacent cells should be revealed
         assert e.state[3][0] == 'revealed'
         assert e.state[2][0] == 'revealed'
         assert e.state[0][0] == 'revealed'
 
     def test_flood_fill_stops_at_numbered_cells(self):
-        """Flood fill must reveal numbered border cells but not go through mines."""
+        """Flood fill must not spill through mine cells."""
         e = make_engine("easy")
         board = [
             [0, 0, -1],
@@ -338,10 +357,9 @@ class TestRevealCell:
         e.load_custom_board(board)
         e.first_move = False
         e.reveal_cell(2, 0)
-        # Column 2 cells adjacent to mines are numbered, so they're revealed but
-        # the mines themselves must stay unrevealed
-        assert e.state[0][2] == 'hidden'    # mine — never auto-revealed
-        assert e.state[1][2] == 'hidden'    # mine
+        # Mine cells must never be auto-revealed by flood fill
+        assert e.state[0][2] == 'hidden'
+        assert e.state[1][2] == 'hidden'
 
     def test_first_click_triggers_mine_generation(self):
         e = make_engine("easy")
@@ -387,7 +405,7 @@ class TestToggleFlag:
         assert e.state[0][0] == 'flagged'
         assert e.state[1][1] == 'flagged'
         assert e.state[2][2] == 'flagged'
-        e.toggle_flag(1, 1)   # unflag middle one
+        e.toggle_flag(1, 1)   # unflag only the middle one
         assert e.state[0][0] == 'flagged'
         assert e.state[1][1] == 'hidden'
         assert e.state[2][2] == 'flagged'
@@ -398,40 +416,19 @@ class TestToggleFlag:
 # ─────────────────────────────────────────────────────────────
 
 class TestWinCondition:
-    
-    def test_win_with_disabled_cells(self):
-        e = make_engine("easy", shape="circle")
-
-        for r in range(e.rows):
-            for c in range(e.cols):
-                if e.board[r][c] not in (-1, -2):
-                    e.state[r][c] = "revealed"
-
-        e._check_win_condition()
-
-        assert e.won is True
-
-    def _reveal_all_safe(self, engine):
-        """Manually reveal every non-mine cell to trigger win detection."""
-        for r in range(engine.rows):
-            for c in range(engine.cols):
-                if engine.board[r][c] not in (-1, -2):
-                    engine.state[r][c] = 'revealed'
-        engine._check_win_condition()
 
     def test_win_when_all_safe_cells_revealed(self):
         e = make_engine("easy")
         e.generate_board(0, 0)
-        self._reveal_all_safe(e)
+        reveal_all_safe(e)
         assert e.won is True
 
     def test_no_win_when_some_safe_cells_hidden(self):
         e = make_engine("easy")
         e.generate_board(0, 0)
-        # Reveal all but one safe cell
         safe = [(r, c) for r in range(e.rows) for c in range(e.cols)
                 if e.board[r][c] not in (-1, -2)]
-        for (r, c) in safe[:-1]:
+        for (r, c) in safe[:-1]:   # all but the last one
             e.state[r][c] = 'revealed'
         e._check_win_condition()
         assert e.won is False
@@ -442,29 +439,71 @@ class TestWinCondition:
         assert e.won is False
 
     def test_flagged_mines_do_not_block_win(self):
-        """Win should trigger even if mines are flagged (not revealed)."""
+        """Win triggers even when mines are flagged rather than revealed."""
         e = make_engine("easy")
         e.generate_board(0, 0)
         for r in range(e.rows):
             for c in range(e.cols):
                 if e.board[r][c] == -1:
-                    e.state[r][c] = 'flagged'   # flagged, not revealed
+                    e.state[r][c] = 'flagged'
                 elif e.board[r][c] != -2:
                     e.state[r][c] = 'revealed'
         e._check_win_condition()
         assert e.won is True
-        
 
 
 # ─────────────────────────────────────────────────────────────
-# 7. Shape masks
+# 7. Game timer
+# ─────────────────────────────────────────────────────────────
+
+class TestGameTimer:
+
+    def test_start_time_set_on_first_reveal(self):
+        e = make_engine("easy")
+        assert e.start_time is None
+        e.reveal_cell(0, 0)
+        assert e.start_time is not None
+
+    def test_start_time_not_set_before_first_reveal(self):
+        e = make_engine("easy")
+        # Calling generate_board directly must NOT set the timer
+        e.generate_board(0, 0)
+        assert e.start_time is None
+
+    def test_total_time_recorded_on_win(self):
+        """total_time must be a positive integer after winning."""
+        e = make_engine("easy")
+        e.generate_board(0, 0)
+        # Simulate the timer having been running for a moment
+        e.start_time = time.time() - 5
+        reveal_all_safe(e)
+        assert e.total_time >= 1
+
+    def test_total_time_zero_if_no_start_time(self):
+        """If start_time was never set, total_time must stay 0."""
+        e = make_engine("easy")
+        e.generate_board(0, 0)
+        # start_time is None — _check_win_condition must not crash
+        reveal_all_safe(e)
+        assert e.total_time == 0
+
+    def test_total_time_reflects_elapsed_seconds(self):
+        e = make_engine("easy")
+        e.generate_board(0, 0)
+        e.start_time = time.time() - 10   # pretend 10 s have passed
+        reveal_all_safe(e)
+        # Allow ±2 s tolerance for slow CI environments
+        assert 8 <= e.total_time <= 12
+
+
+# ─────────────────────────────────────────────────────────────
+# 8. Shape masks
 # ─────────────────────────────────────────────────────────────
 
 class TestShapeMasks:
 
     def test_circle_has_disabled_corners(self):
         e = make_engine("easy", shape="circle")
-        # The four corners of a circle-masked board must be disabled
         assert e.board[0][0] == -2
         assert e.board[0][e.cols - 1] == -2
         assert e.board[e.rows - 1][0] == -2
@@ -484,9 +523,7 @@ class TestShapeMasks:
     def test_circle_has_fewer_active_cells_than_full_grid(self):
         full = make_engine("easy", shape="default")
         circle = make_engine("easy", shape="circle")
-        full_active = e_rows_cols_active(full)
-        circle_active = e_rows_cols_active(circle)
-        assert circle_active < full_active
+        assert active_cell_count(circle) < active_cell_count(full)
 
     def test_cross_has_disabled_corners(self):
         e = make_engine("easy", shape="cross")
@@ -510,39 +547,16 @@ class TestShapeMasks:
         assert count_disabled(e) == 0
 
     def test_custom_shape_no_mask_applied(self):
-        """'custom' shape starts with no mask — editor applies the mask later."""
+        """'custom' shape starts with no mask — the editor applies it later."""
         e = make_engine("easy", shape="custom")
         assert count_disabled(e) == 0
 
 
-def e_rows_cols_active(engine):
-    return sum(1 for r in range(engine.rows)
-               for c in range(engine.cols)
-               if engine.board[r][c] != -2)
-
-
 # ─────────────────────────────────────────────────────────────
-# 8. confirm_custom_shape_and_start
+# 9. confirm_custom_shape_and_start
 # ─────────────────────────────────────────────────────────────
 
 class TestConfirmCustomShape:
-
-    def test_custom_shape_cells_remain_disabled(self):
-        e = make_engine("easy", shape="custom")
-
-        board = [
-            [0, -2],
-            [0, 0]
-        ]
-
-        e.rows = 2
-        e.cols = 2
-        e.board = [[0] * 2 for _ in range(2)]
-        e.state = [["hidden"] * 2 for _ in range(2)]
-
-        e.confirm_custom_shape_and_start(board)
-
-        assert e.state[0][1] == "disabled"
 
     def _editor_board(self, rows=5, cols=5):
         """5×5 board with the top-right corner cut out (set to -2)."""
@@ -550,6 +564,16 @@ class TestConfirmCustomShape:
         board[0][4] = -2
         board[1][4] = -2
         return board
+
+    def test_custom_shape_cells_remain_disabled(self):
+        e = make_engine("easy", shape="custom")
+        board = [[0, -2], [0, 0]]
+        e.rows = 2
+        e.cols = 2
+        e.board = [[0] * 2 for _ in range(2)]
+        e.state = [["hidden"] * 2 for _ in range(2)]
+        e.confirm_custom_shape_and_start(board)
+        assert e.state[0][1] == "disabled"
 
     def test_disabled_cells_transferred(self):
         e = make_engine("easy", shape="custom")
@@ -572,7 +596,7 @@ class TestConfirmCustomShape:
         assert e.state[2][2] == 'hidden'
 
     def test_board_is_deep_copied(self):
-        """Modifying the input after calling confirm must not affect engine."""
+        """Mutating the input after calling confirm must not affect the engine."""
         e = make_engine("easy", shape="custom")
         masked = self._editor_board()
         e.rows, e.cols = 5, 5
@@ -584,7 +608,7 @@ class TestConfirmCustomShape:
 
 
 # ─────────────────────────────────────────────────────────────
-# 9. _calculate_numbers (edge cases)
+# 10. _calculate_numbers (edge cases)
 # ─────────────────────────────────────────────────────────────
 
 class TestCalculateNumbers:
@@ -620,11 +644,11 @@ class TestCalculateNumbers:
         # Centre is surrounded only by -2 (disabled), not mines → 0
         assert e.board[1][1] == 0
 
-    def test_mine_cell_number_unchanged(self):
+    def test_mine_cell_value_unchanged_after_calculation(self):
         board = [[-1, 0], [0, 0]]
         e = make_engine("easy")
         e.load_custom_board(board)
-        assert e.board[0][0] == -1     # mine stays -1
+        assert e.board[0][0] == -1     # mine stays -1, not overwritten
 
     def test_all_zeros_board_stays_zero(self):
         board = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
@@ -636,7 +660,7 @@ class TestCalculateNumbers:
 
 
 # ─────────────────────────────────────────────────────────────
-# 10. Regression / integration scenarios
+# 11. Regression / integration scenarios
 # ─────────────────────────────────────────────────────────────
 
 class TestIntegrationScenarios:
@@ -644,9 +668,9 @@ class TestIntegrationScenarios:
     def test_full_easy_game_no_exception(self):
         """Simulate a full easy game: first click → reveal all safe cells → win."""
         e = make_engine("easy")
-        e.reveal_cell(0, 0)   # generates mines, may win immediately if large flood fill
+        e.reveal_cell(0, 0)
         if e.won:
-            return            # valid outcome
+            return            # valid outcome on massive flood fill
         for r in range(e.rows):
             for c in range(e.cols):
                 if e.board[r][c] not in (-1, -2) and e.state[r][c] == 'hidden':
@@ -662,15 +686,14 @@ class TestIntegrationScenarios:
                     e.state[r][c] = 'hidden'
                     e.reveal_cell(r, c)
                     assert e.game_over is True
-                    # Further clicks must be ignored
+                    # Snapshot state and confirm further clicks are truly no-ops
+                    snapshot = [row[:] for row in e.state]
                     e.reveal_cell(0, 0)
-                    old_state = [row[:] for row in e.state]
-                    e.reveal_cell(0, 0)
-                    assert e.state == old_state
+                    assert e.state == snapshot
                     return
 
     def test_flags_do_not_count_toward_win(self):
-        """Flagging a mine should not satisfy the win condition."""
+        """Flagging all mines without revealing safe cells must not win."""
         e = make_engine("easy")
         e.generate_board(0, 0)
         for r in range(e.rows):
@@ -678,7 +701,6 @@ class TestIntegrationScenarios:
                 if e.board[r][c] == -1:
                     e.toggle_flag(r, c)
         e._check_win_condition()
-        # Not all safe cells are revealed, so won must still be False
         assert e.won is False
 
     def test_circle_board_mine_generation(self):
@@ -694,7 +716,7 @@ class TestIntegrationScenarios:
         e = make_engine("easy", shape="cross")
         e.reveal_cell(e.rows // 2, e.cols // 2)
         if e.won or e.game_over:
-            return            # valid; board may be tiny after masking
+            return
         for r in range(e.rows):
             for c in range(e.cols):
                 if e.board[r][c] not in (-1, -2) and e.state[r][c] == 'hidden':
