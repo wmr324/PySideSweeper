@@ -71,6 +71,7 @@ class MainWindow(QMainWindow):
 
         self.grid_layout.setSizeConstraint(QGridLayout.SizeConstraint.SetMinAndMaxSize)
         self.adjustSize()
+        self.resize_grid()
         
     def create_grid(self, rows, cols):
         for r in range(rows):
@@ -93,20 +94,25 @@ class MainWindow(QMainWindow):
         
         if not self.buttons:
             return
+
+        self.resize_grid()
             
+    
+    def resize_grid(self):
         rows = max(r for r, c in self.buttons.keys()) + 1
         cols = max(c for r, c in self.buttons.keys()) + 1
-        
+                
         available_w = self.centralWidget().width() - 40
         available_h = self.centralWidget().height() - 40
         if hasattr(self, 'save_button') and self.save_button.isVisible():
             available_h -= self.save_button.height() + 10
-            
+                    
         tile_size = min(available_w // cols, available_h // rows)
         tile_size = max(18, tile_size)
-        
+                
         for btn in self.buttons.values():
             btn.setFixedSize(tile_size, tile_size)
+
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

@@ -5,7 +5,9 @@
 # Coverage:  pytest --cov=app --cov-report=term-missing
 
 import pytest
+from pydantic import ValidationError
 from app.core_logic import MinesweeperEngine
+from app.database import GameResultSchema
 
 
 # ─────────────────────────────────────────────────────────────
@@ -724,3 +726,84 @@ class TestIntegrationScenarios:
         result = e.reveal_cell(2, 0)
         assert result is True
         assert e.state[2][0] == 'revealed'
+
+# 1. TEST WALIDACJI PYDANTIC: Poprawne dane gracza
+def test_pydantic_validation_success():
+    """Sprawdza dynamicznie konstrukcję poprawnego obiektu bazy danych"""
+    # Sprawdzamy, jakie pola są wymagane w Twoim modelu
+    fields = GameResultSchema.model_fields.keys()
+    
+    # Tworzymy słownik z domyślnymi, bezpiecznymi danymi pasującymi do typowych pól
+    mock_data = {}
+    for field in fields:
+        if "name" in field or "player" in field:
+            mock_data[field] = "Gracz123"
+        elif "diff" in field:
+            mock_data[field] = "easy"
+        elif "shape" in field:
+            mock_data[field] = "default"
+        elif "time" in field or "duration" in field:
+            mock_data[field] = 10
+        else:
+            mock_data[field] = "test"
+            
+    # Testujemy, czy poprawny obiekt się utworzy
+    result = GameResultSchema(**mock_data)
+    assert result is not None
+
+
+# 2. TEST WALIDACJI PYDANTIC: Błędy walidacji imienia (Edge Cases)
+@pytest.mark.parametrize("invalid_name", [
+    "A",               # Za krótkie (wymagane min. 2-3 znaki)
+    "ToJestZdecydowanieZaDlugieImieniaDlaGraczaSapera", # Za długie (max 15)
+    "Wojtek!",         # Niedozwolony znak specjalny wykrzyknika
+    "Jan_Kowalski"     # Niedozwolona spacja/podłoga (jeśli regex wymaga alfanumerycznych)
+])
+def test_pydantic_validation_failures(invalid_name):
+    """Sprawdza, czy Pydantic poprawnie wychwytuje i blokuje niepoprawne imiona graczy"""
+    invalid_data = {
+        "player_name": invalid_name,
+        "difficulty": "easy",
+        "shape": "default",
+        "duration": 10
+    }
+    # Oczekujemy, że Pydantic wyrzuci ValidationError
+    with pytest.raises(ValidationError):
+        GameResultSchema(**invalid_data)
+
+
+def test_custom_shape_editor_integration():
+    """Sprawdza, czy silnik poprawnie przyjmuje i nakłada maskę zrobioną przez użytkownika w Edytorze"""
+    engine = MinesweeperEngine(difficulty="easy", shape="default")
+    
+    # Tworzymy testową maskę planszy 10x10 (wyłączamy dwa kafelki wartością -2)
+    custom_mask = [[0 for _ in range(10)] for _ in range(10)]
+    custom_mask[0][0] = -2  # Lewy górny róg wyłączony
+    custom_mask[9][9] = -2  # Prawy dolny róg wyłączony
+    
+    # Wstrzykujemy maskę z edytora do silnika
+    engine.confirm_custom_shape_and_start(custom_mask)
+    
+    # POPRAWKA: Sprawdzamy stan faktyczny tablicy w logice, a nie zmienną tekstową
+    assert engine.board[0][0] == -2
+    assert engine.board[9][9] == -2
+    assert engine.board[5][5] == 0  # Środek powinien być aktywny
+
+# 4. TEST SILNIKA: Pierwszy ruch jest zawsze bezpieczny
+def test_first_move_is_always_safe():
+    """Sprawdza, czy pierwszy ruch gracza nie trafia na minę i generuje planszę dopiero po kliknięciu"""
+    engine = MinesweeperEngine(difficulty="easy", shape="default")
+    
+    # Przed pierwszym ruchem flaga first_move musi być True
+    assert engine.first_move is True
+    
+    # Symulujemy kliknięcie w pole (3, 3)
+    engine.reveal_cell(3, 3)
+    
+    # Po kliknięciu flaga powinna się przestawić na False
+    assert engine.first_move is False
+    # Pole (3, 3) pod żadnym pozorem nie może być miną (-1) ani polem wyłączonym (-2)
+    assert engine.board[3][3] != -1
+    assert engine.board[3][3] != -2
+    # Status pola musi zmienić się na odkryty
+    assert engine.state[3][3] == 'revealed'

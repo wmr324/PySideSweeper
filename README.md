@@ -1,355 +1,136 @@
-# 💣 Minesweeper — Python GUI Application
+# Saper JS 2026 (Minesweeper with Board Shape Editor)
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)
 ![GUI](https://img.shields.io/badge/GUI-PySide6%20%28Qt6%29-41CD52?logo=qt&logoColor=white)
 ![Tests](https://img.shields.io/badge/Tests-pytest-orange?logo=pytest)
-![Coverage](https://img.shields.io/badge/Coverage-≥90%25-brightgreen)
+![Database](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
+![Validation](https://img.shields.io/badge/Validation-Pydantic-E92063?logo=pydantic&logoColor=white)
 ![Packaging](https://img.shields.io/badge/Packaging-PyInstaller-purple)
-![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
-> A classic Minesweeper game implemented in Python with a graphical user interface built on
-> **PySide6 (Qt6)**, following modern software engineering principles — SOLID, DRY, and POLA —
-> with strict separation of concerns across all application layers.
+A modern, highly customizable desktop clone of the classic **Minesweeper** game built in Python using **PySide6 (Qt for Python)**. Apart from classic difficulty levels, this project features pre-defined board shapes (Circle, Cross) and an interactive **Board Shape Editor** that allows users to design custom layouts by excluding specific tiles from the game logic. 
 
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Features](#features)
-- [Project Structure](#project-structure)
-- [Architecture](#architecture)
-- [Technologies Used](#technologies-used)
-- [Installation](#installation)
-- [Running the Application](#running-the-application)
-- [Testing](#testing)
-- [Deployment & Packaging](#deployment--packaging)
-- [Future Improvements](#future-improvements)
-- [Version Control](#version-control)
-- [License](#license)
+The application strictly follows software engineering best practices, emphasizing clean architecture (**MVC pattern**), robust input validation (**Pydantic**), local data persistence (**SQLite**), automated testing (**pytest**), and deployment preparation (**PyInstaller**).
 
 ---
 
-## Overview
+## 🚀 Features
 
-This project is a fully functional implementation of the classic **Minesweeper** game, developed as
-a university software engineering assignment. The primary objective was to produce a maintainable,
-well-structured codebase that demonstrates professional development practices, including modular
-architecture, unit testing, robust error handling, and packaging preparation.
-
-The application is written entirely in **Python** and uses **PySide6** — the official Python
-binding for the Qt6 framework — for its graphical user interface. The game logic layer is
-completely decoupled from the presentation layer, making each module independently testable and
-easy to extend.
+- **Classic Gameplay & Modern Controls**: Left-click to reveal cells, right-click to place/remove flags, and automatic chord clearing for cells with completed neighboring flags.
+- **Dynamic Board Shapes**: Play on non-rectangular boards including pre-configured **Circle** and **Cross** masks.
+- **Interactive Shape Editor**: Customize your own board before a match begins. Toggle tiles on/off to create unique maps; disabled tiles are excluded from mine placement and rendering logic.
+- **Persistent Leaderboard**: Keeps track of your best completion times. Player names are locally saved to an **SQLite database** upon winning.
+- **Data Validation**: Player names and match metadata are strictly validated using **Pydantic schemas** to ensure data integrity, restrict name lengths (2-15 alphanumeric characters), and prevent unexpected persistence anomalies.
+- **Dynamic Window Resizing**: High-performance layout recalculation that automatically tightens cell proportions to maintain a perfect 1:1 aspect ratio, preventing tile stretching when maximizing or resizing the window.
 
 ---
 
-## Features
+## 🛠️ Architecture & Design Principles
 
-- **Classic Minesweeper gameplay** — faithful recreation of the original rules and mechanics
-- **Hidden mine grid** — mines are randomly placed at the start of each new game
-- **Cell revealing** — left-click to reveal a cell; safe cells display adjacent mine counts
-- **Mine flagging** — right-click to place or remove a flag on a suspected mine
-- **Win / Lose detection** — the game correctly evaluates and announces both end conditions
-- **New game / restart** — start a fresh game at any time without restarting the application
-- **Difficulty levels** — Easy, Medium, and Hard configurations with distinct grid sizes
-- **Board shapes** — Rectangle, Circle, Cross, and Custom (user-drawn) grid shapes
-- **Input validation & error handling** — all interactions and internal state transitions are validated
+The codebase is built around the **Model-View-Controller (MVC)** architectural pattern to separate the graphical presentation layer from core business rules and data models.
+
+### 1. Separation of Layers
+- **Model (`app/core_logic.py`)**: A pure Python implementation of the Minesweeper engine. It remains completely decoupled from the GUI framework (does not import PySide6). It manages the grid dictionary, mine placements, cell state transitions, flood-fill reveal algorithms, and win/loss evaluations.
+- **View (`app/gui.py`)**: Responsible entirely for UI construction, visual layouts, themes, stylesheets, window centering wrappers, and custom event propagation (like context menus for right-clicks).
+- **Controller (`app/controller.py`)**: Acts as the operational bridge. It binds user interactions from the View to state modifications in the Model, handles game resets, triggers leaderboard database saves, handles schema validation errors, and updates the view reactively.
+
+### 2. Design Principles Applied
+- **SOLID**: High cohesion and low coupling. For instance, the database layer handles strictly SQL storage operations, while the logic engine focuses on game state.
+- **DRY (Don't Repeat Yourself)**: Tile sizing, grid rendering updates, and state calculations are centralized into unified, reusable routines.
+- **POLA (Principle of Least Astonishment)**: The UI mimics predictable system workflows; menu options react immediately, window resizing dynamically clamps layout boundaries safely, and form validations provide clear graphical popups (`QMessageBox`) upon errors.
 
 ---
 
-## Project Structure
+## 📂 Project Structure
 
-The project follows a **modular architecture** that separates responsibilities into four distinct
-layers: UI, game logic, utilities, and tests. No layer depends on layers above it.
-
-```
-minesweeper/
+```text
+Projekt_Jezyki_Skryptowe/
 │
-├── main.py                        # Application entry point
-├── README.md                      # Project documentation
-├── requirements.txt               # Project dependencies
+├── main.py                 # Application entry point
+├── Saper2026.spec          # PyInstaller deployment configuration script
+├── requirements.txt        # Managed third-party dependencies
 │
-├── app/                           # Core application package
+├── app/                    # Main application package
 │   ├── __init__.py
-│   ├── core_logic.py              # MinesweeperEngine: board state, mine placement,
-│   │                              #   reveal rules, win/lose detection
-│   ├── gui.py                     # MainWindow: Qt6 window, grid rendering,
-│   │                              #   dialogs, status bar
-│   └── controller.py              # MinesweeperController: wires engine ↔ GUI,
-│                                  #   handles all user-interaction callbacks
+│   ├── controller.py       # MVC Controller - links UI events with core engine
+│   ├── core_logic.py       # MVC Model - pure Python game logic & rules
+│   ├── gui.py              # MVC View - PySide6 window layouts & custom widgets
+│   ├── database.py         # Data Access Object (DAO) for local SQLite storage
+│   └── schemas.py          # Pydantic data validation contracts
 │
-├── utils/                         # Utility / helper layer
-│   ├── __init__.py
-│   ├── timer.py                   # Game timer logic
-│   ├── validator.py               # Input validation helpers
-│   └── constants.py               # Global constants (colours, sizes, defaults)
-│
-├── tests/                         # Unit test suite
-│   ├── __init__.py
-│   ├── test_core_logic.py         # Tests for board initialisation and mine placement
-│   ├── test_controller.py         # Tests for controller callbacks and state transitions
-│   └── test_validator.py          # Tests for input validation utilities
-│
-└── assets/                        # Static resources
-    ├── icon.ico                   # Application window icon
-    └── images/                    # Image assets (flags, mines, digits)
+└── tests/                  # Automated test suite
+    ├── __init__.py
+    └── test_logic.py       # pytest specifications covering core engine & boundaries
 ```
 
 ---
 
-## Architecture
+## ⚙️ Requirements & Installation
 
-The application is built on a **three-layer modular architecture** that enforces a strict separation
-of concerns, in line with the Single Responsibility Principle from SOLID.
+Ensure you have **Python 3.10+** installed on your machine.
 
-```
-┌──────────────────────────────────────────┐
-│          UI Layer  (app/gui.py)          │
-│  Qt6 MainWindow · grid rendering         │
-│  buttons · dialogs · status bar          │
-└───────────────────┬──────────────────────┘
-                    │  calls
-┌───────────────────▼──────────────────────┐
-│    Controller Layer  (app/controller.py) │
-│  Wires GUI events to game logic          │
-│  Translates user actions → engine calls  │
-└───────────────────┬──────────────────────┘
-                    │  drives
-┌───────────────────▼──────────────────────┐
-│   Game Logic Layer  (app/core_logic.py)  │
-│  Board state · mine placement            │
-│  reveal rules · win/lose detection       │
-└───────────────────┬──────────────────────┘
-                    │  uses
-┌───────────────────▼──────────────────────┐
-│     Utility / Helper Layer  (utils/)     │
-│  Timer · constants · validators          │
-└──────────────────────────────────────────┘
-```
+1. **Clone the repository**:
+   ```bash
+   git clone [https://github.com/your-username/Projekt_Jezyki_Skryptowe.git](https://github.com/your-username/Projekt_Jezyki_Skryptowe.git)
+   cd Projekt_Jezyki_Skryptowe
+   ```
 
-### Design Principles Applied
+2. **Create and activate a virtual environment** (highly recommended):
+   ```bash
+   python -m venv .venv
+   # On Linux/macOS:
+   source .venv/bin/activate
+   # On Windows:
+   .venv\Scripts\activate
+   ```
 
-| Principle | Application |
-|-----------|-------------|
-| **SRP** — Single Responsibility | Each class has one clearly defined responsibility. `MinesweeperEngine` manages board state and rules; `MinesweeperController` handles event routing; `MainWindow` handles rendering only. |
-| **OCP** — Open / Closed | Difficulty levels and board shapes are defined as data objects. New variants can be added without modifying existing logic. |
-| **LSP** — Liskov Substitution | UI components subclass Qt6 base widgets without altering their expected behaviour or contract. |
-| **ISP** — Interface Segregation | The GUI and logic layers communicate through narrow, purpose-specific method calls rather than wide interfaces. |
-| **DIP** — Dependency Inversion | The controller depends on engine abstractions rather than concrete board implementations. |
-| **DRY** — Don't Repeat Yourself | Shared constants, colour definitions, and validation logic are centralised in `utils/`. |
-| **POLA** — Principle of Least Astonishment | Public methods do exactly what their names imply; no hidden side effects or unexpected state mutations. |
+3. **Install dependencies**:
+   ```bash
+   pip install -r requirements.txt
+   ```
 
 ---
 
-## Technologies Used
+## 🎮 Running the Application
 
-| Technology | Version | Purpose |
-|------------|---------|---------|
-| **Python** | 3.10+ | Core programming language |
-| **PySide6** | 6.11.1 | Qt6 GUI framework — windows, widgets, dialogs, event loop |
-| **pytest** | 8.3.5 | Unit testing framework |
-| **pytest-cov** | 5.0.0 | Test coverage measurement and reporting |
-| **pytest-mock** | 3.14.0 | Mocking utilities for isolated unit tests |
-| **pylint** | 3.3.2 | Static code analysis and quality enforcement |
-| **black** | 24.10.0 | Automatic code formatter (PEP 8 compliant) |
-| **isort** | 5.13.2 | Automatic import sorting |
-| **pycodestyle** | 2.11.1 | PEP 8 style compliance checker |
-| **PyInstaller** | 6.11.1 | Packaging into a standalone distributable executable |
-| **Git / GitHub** | — | Version control and remote source code hosting |
-
----
-
-## Installation
-
-### Prerequisites
-
-- Python **3.10 or higher** → [python.org/downloads](https://www.python.org/downloads/)
-- `pip` package manager (bundled with Python)
-- Git → [git-scm.com](https://git-scm.com/)
-
-### Steps
-
-**1. Clone the repository**
-
-```bash
-git clone https://github.com/<your-username>/minesweeper.git
-cd minesweeper
-```
-
-**2. Create and activate a virtual environment** *(recommended)*
-
-```bash
-# Create the environment
-python -m venv venv
-
-# Activate on macOS / Linux
-source venv/bin/activate
-
-# Activate on Windows
-venv\Scripts\activate
-```
-
-**3. Install dependencies**
-
-```bash
-pip install -r requirements.txt
-```
-
-This installs PySide6 and all other required packages automatically.
-
----
-
-## Running the Application
-
+To launch the desktop application, run the main script from your virtual environment terminal:
 ```bash
 python main.py
 ```
 
-On launch, two dialogs appear in sequence asking you to select a **difficulty level** and a
-**board shape**. The game window opens immediately after confirming both choices.
-
-### Startup Dialogs
-
-| Dialog | Options |
-|--------|---------|
-| Difficulty | Łatwy (Easy) · Średni (Medium) · Trudny (Hard) |
-| Board shape | Prostokąt · Koło · Krzyż · Własny kształt |
-
-### In-game Controls
-
-| Action | Input |
-|--------|-------|
-| Reveal a cell | Left-click |
-| Place / remove a flag | Right-click |
-| New game | Menu → Game → New Game |
-| Change difficulty | Menu → Game → Difficulty |
-| Quit | Menu → Game → Quit |
+### How to configure the board:
+- The game launches in standard **Beginner** mode with a classic rectangular layout.
+- Use the top menu bar (**Gra -> Poziom trudności...** or **Gra -> Kształt planszy...**) to dynamically shift configuration.
+- To use a custom layout, navigate to **Gra -> Kształt planszy -> Edytor kształtu (Edytor)...**. Click cells to draw/exclude them from the board, then click the **Zapisz i Graj** button appearing below the board to initialize your custom match.
+- High scores can be viewed anytime by selecting **Gra -> Tabela Wyników**.
 
 ---
 
-## Testing
+## 🧪 Running Tests
 
-The project includes a unit test suite that covers all key functions across the game logic and
-utility layers. Tests are written with **pytest** and mirror the source module structure.
+Core algorithms—such as flood-fill tile revealing, cell mapping math for special masks (Circle, Cross), neighbor mine counts, and game states—are rigorously validated.
 
-### Run all tests
-
+Execute the automated test runner via `pytest`:
 ```bash
 pytest
 ```
 
-### Run with verbose output
+---
+
+## 📦 Deployment & Packaging
+
+To compile the entire modular Python application into a standalone native executable file (`.exe` on Windows, binary on Linux/macOS) that can run without Python installed, use **PyInstaller**:
 
 ```bash
-pytest -v
+pyinstaller --onefile Saper2026.spec
 ```
 
-### Run with coverage report
-
-```bash
-pytest --cov=app --cov=utils --cov-report=term-missing
-```
-
-### Generate an HTML coverage report
-
-```bash
-pytest --cov=app --cov=utils --cov-report=html
-# Open htmlcov/index.html in a browser
-```
-
-### Coverage targets
-
-| Module | Target |
-|--------|--------|
-| `app/core_logic.py` | ≥ 90 % |
-| `app/controller.py` | ≥ 85 % |
-| `utils/validator.py` | ≥ 95 % |
+The self-contained binary will be generated inside the newly created **`dist/`** directory, while intermediate compiler logs are isolated in `build/`.
 
 ---
 
-## Deployment & Packaging
+## 🔮 Future Improvements
 
-**PyInstaller** is used to package the application into a single standalone executable that can be
-distributed and run on a target machine without a Python or PySide6 installation.
-
-### Build a single-file executable
-
-```bash
-pyinstaller --onefile --windowed --icon=assets/icon.ico --name=Minesweeper main.py
-```
-
-| Flag | Purpose |
-|------|---------|
-| `--onefile` | Bundles everything into one executable file |
-| `--windowed` | Suppresses the console window on Windows and macOS |
-| `--icon` | Sets the application icon |
-| `--name` | Sets the output executable name |
-
-> **Note:** PySide6 bundles Qt6 shared libraries automatically. The resulting executable is
-> larger than a Tkinter build but requires no additional runtime on the target machine.
-
-The built executable is placed in the `dist/` directory:
-
-```
-dist/
-├── Minesweeper          # Linux / macOS
-└── Minesweeper.exe      # Windows
-```
-
-### Clean build artefacts
-
-```bash
-rm -rf build/ dist/ *.spec
-```
-
----
-
-## Future Improvements
-
-The following enhancements are identified as candidates for future development iterations:
-
-- **Custom board configuration** — allow users to specify arbitrary grid dimensions and mine counts
-- **Persistent high-score leaderboard** — record and display best completion times per difficulty
-- **Cascade reveal animation** — smooth animated flood-fill using Qt6 animation framework
-- **Theme support** — switchable dark and light colour schemes via Qt6 stylesheets (QSS)
-- **Replay and undo** — step backward through moves for post-game analysis and learning
-- **Seed-based board generation** — share and reproduce specific board configurations via a seed string
-- **Full keyboard navigation** — arrow keys and keyboard shortcuts for accessibility compliance
-- **Sound effects** — optional audio feedback using Qt6 `QSoundEffect` or `QMediaPlayer`
-- **Localisation (i18n)** — multi-language support using Qt6's `QTranslator` mechanism
-- **Web-based interface** — port the decoupled game logic to a browser frontend via Flask or PyScript
-
----
-
-## Version Control
-
-This project uses **Git** for version control, with the remote repository hosted on **GitHub**.
-Commit messages follow the [Conventional Commits](https://www.conventionalcommits.org/) specification.
-
-```bash
-# View commit history
-git log --oneline
-
-# Create a new feature branch
-git checkout -b feature/my-feature
-
-# Stage and commit changes
-git add .
-git commit -m "feat: add descriptive commit message"
-
-# Push branch to remote
-git push origin feature/my-feature
-```
-
-Common commit prefixes: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
-
----
-
-## License
-
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for full terms.
-
----
-
-*Developed as a university software engineering project — Python Application Development.*
+- **Global High-Score API**: Migrate local SQLite high-score storage to a centralized cloud back-end.
+- **Custom Themes**: Add full retro Windows 95 skin asset capabilities or native dark modes via modern QSS files.
+- **Sound Effects**: Implement audio triggers using PySide6 multimedia components for mine explosions, flag pinning, and victory conditions.
+- **Animations**: Introduce graphical ripple effects and animations during flood-fill cells revealing.
