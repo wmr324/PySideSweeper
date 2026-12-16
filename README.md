@@ -6,6 +6,7 @@
 ![Database](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
 ![Validation](https://img.shields.io/badge/Validation-Pydantic-E92063?logo=pydantic&logoColor=white)
 ![Packaging](https://img.shields.io/badge/Packaging-PyInstaller-purple)
+![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
 > A classic Minesweeper game implemented in Python with a graphical user interface built on
 > **PySide6 (Qt6)**, following modern software engineering principles — SOLID, DRY, and POLA —
@@ -323,3 +324,8 @@ Common commit prefixes: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`
 ---
 
 *Developed as a university software engineering project — Python Application Development.*
+
+## License
+
+This project is licensed under the MIT License.
+See the [LICENSE](LICENSE) file for details.
