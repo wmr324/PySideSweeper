@@ -6,7 +6,6 @@
 ![Database](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
 ![Validation](https://img.shields.io/badge/Validation-Pydantic-E92063?logo=pydantic&logoColor=white)
 ![Packaging](https://img.shields.io/badge/Packaging-PyInstaller-purple)
-![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
 > A classic Minesweeper game implemented in Python with a graphical user interface built on
 > **PySide6 (Qt6)**, following modern software engineering principles — SOLID, DRY, and POLA —
@@ -67,31 +66,32 @@ The project follows a **modular architecture** that separates responsibilities i
 layers: UI, game logic, data persistence, and tests. No layer depends on layers above it.
 
 ```
-minesweeper/
+ProjektJezykiSkryptowe/
 │
 ├── main.py                 # Application entry point
-├── Saper2026.spec          # PyInstaller deployment configuration script
+├── main.spec               # PyInstaller deployment configuration script
 ├── requirements.txt        # Managed third-party dependencies
+├── config.json             # Default custom board configuration
 │
 ├── app/                    # Main application package
 │   ├── __init__.py
+│   ├── config_manager.py          # JSON configuration loading and saving
 │   ├── core_logic.py              # MinesweeperEngine: board state, mine placement,
 │   │                              #   reveal rules, shape masks, win/lose detection
 │   ├── gui.py                     # MainWindow: Qt6 window, grid rendering,
 │   │                              #   menu bar, dialogs, tile scaling
 │   ├── controller.py              # MinesweeperController: wires engine ↔ GUI,
 │   │                              #   handles all user-interaction callbacks
+│   ├── custom_size_dialog.py      # Dialog for configuring a custom board
 │   └── database.py                # ScoreboardDatabase: SQLite persistence;
 │                                  #   GameResultSchema: Pydantic validation model
 │
 ├── tests/                         # Unit test suite
 │   ├── __init__.py
-│   └── test_core_logic.py         # Tests for MinesweeperEngine (board init,
+│   └── test.py                    # Tests for MinesweeperEngine (board init,
 │                                  #   mine placement, reveal, flags, shapes, win/lose)
 │
-└── assets/                        # Static resources
-    ├── icon.ico                   # Application window icon
-    └── images/                    # Image assets (flags, mines, digits)
+└── scores.db                      # Local SQLite scoreboard, created automatically
 ```
 
 ---
@@ -148,14 +148,14 @@ of concerns, in line with the Single Responsibility Principle from SOLID.
 | **PySide6** | 6.11.1 | Qt6 GUI framework — windows, widgets, dialogs, event loop |
 | **pydantic** | — | Player name validation via `GameResultSchema` |
 | **sqlite3** | stdlib | Persistent scoreboard storage (built-in, no extra install) |
-| **pytest** | 8.3.5 | Unit testing framework |
+| **pytest** | 9.0.3 | Unit testing framework |
 | **pytest-cov** | 5.0.0 | Test coverage measurement and reporting |
 | **pytest-mock** | 3.14.0 | Mocking utilities for isolated unit tests |
 | **pylint** | 3.3.2 | Static code analysis and quality enforcement |
 | **black** | 24.10.0 | Automatic code formatter (PEP 8 compliant) |
 | **isort** | 5.13.2 | Automatic import sorting |
 | **pycodestyle** | 2.11.1 | PEP 8 style compliance checker |
-| **PyInstaller** | 6.11.1 | Packaging into a standalone distributable executable |
+| **PyInstaller** | 6.21.0 | Packaging into a standalone distributable executable |
 | **Git / GitHub** | — | Version control and remote source code hosting |
 
 ---
@@ -173,8 +173,8 @@ of concerns, in line with the Single Responsibility Principle from SOLID.
 **1. Clone the repository**
 
 ```bash
-git clone https://github.com/<your-username>/minesweeper.git
-cd minesweeper
+git clone https://github.com/wmr324/ProjektJezykiSkryptowe.git
+cd ProjektJezykiSkryptowe
 ```
 
 2. **Create and activate a virtual environment** (highly recommended):
@@ -231,30 +231,30 @@ The game window opens immediately. Use the **menu bar** to configure the game be
 ## Testing
 
 The project includes a unit test suite that covers all key functions of the game logic layer.
-Tests are written with **pytest** and located in `tests/test_core_logic.py`.
+Tests are written with **pytest** and located in `tests/test.py`.
 
 ### Run all tests
 
 ```bash
-pytest
+pytest -q tests/test.py
 ```
 
 ### Run with verbose output
 
 ```bash
-pytest -v
+pytest -v tests/test.py
 ```
 
 ### Run with coverage report
 
 ```bash
-pytest --cov=app --cov-report=term-missing
+pytest --cov=app --cov-report=term-missing tests/test.py
 ```
 
 ### Generate an HTML coverage report
 
 ```bash
-pytest --cov=app --cov-report=html
+pytest --cov=app --cov-report=html tests/test.py
 # Open htmlcov/index.html in a browser
 ```
 
@@ -276,7 +276,7 @@ distributed and run on a target machine without a Python or PySide6 installation
 ### Build a single-file executable
 
 ```bash
-pyinstaller --onefile Saper2026.spec
+pyinstaller --onefile main.spec
 ```
 
 The self-contained binary will be generated inside the newly created **`dist/`** directory, while intermediate compiler logs are isolated in `build/`.
@@ -319,12 +319,6 @@ git push origin feature/my-feature
 ```
 
 Common commit prefixes: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
-
----
-
-## License
-
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for full terms.
 
 ---
 

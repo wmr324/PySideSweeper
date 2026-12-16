@@ -1,6 +1,6 @@
 {
-    "width": 25,
-    "height": 15,
-    "mines": 75,
+    "width": 30,
+    "height": 30,
+    "mines": 300,
     "theme": "default"
 }

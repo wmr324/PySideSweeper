@@ -2,13 +2,15 @@
 import sys
 from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QGridLayout, QVBoxLayout, QPushButton, QSizePolicy
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QFont
 
 class MainWindow(QMainWindow):
     def __init__(self, rows, cols):
         super().__init__()
-        self.setWindowTitle("Saper JS 2026")
-        self.setMinimumSize(500, 500)
-        
+        self.setWindowTitle("PySweeper")
+        self.setMinimumSize(24 * cols, 24 * rows)
+        self.resize(24 * cols, 24 * rows)
+
         self.menu_bar = self.menuBar()
 
         self.game_menu = self.menu_bar.addMenu("Gra")
@@ -71,6 +73,7 @@ class MainWindow(QMainWindow):
             self.grid_layout.setColumnStretch(c, 0)
 
         self.grid_layout.setSizeConstraint(QGridLayout.SizeConstraint.SetMinAndMaxSize)
+        self.setMinimumSize(30 * cols, 30 * rows)
         self.adjustSize()
         self.resize_grid()
         
@@ -79,6 +82,7 @@ class MainWindow(QMainWindow):
             for c in range(cols):
                 btn = QPushButton()
                 btn.setFixedSize(QSize(40, 40))
+                btn.setFont(32)
                 self.grid_layout.addWidget(btn, r, c)
                 
                 btn.clicked.connect(lambda checked=False, row=r, col=c: self.on_cell_clicked(row, col))
@@ -113,6 +117,7 @@ class MainWindow(QMainWindow):
                 
         for btn in self.buttons.values():
             btn.setFixedSize(tile_size, tile_size)
+            
 
 
 if __name__ == "__main__":

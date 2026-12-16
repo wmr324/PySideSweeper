@@ -14,7 +14,7 @@ class MinesweeperEngine:
             "custom": {
                 "rows": config.get("height", 10), 
                 "cols": config.get("width", 10), 
-                "mines_count": config.get("mines", 10)
+                "mines_count": config.get("mines", 12)
             }
         }
         cfg = settings.get(difficulty, settings["easy"])
